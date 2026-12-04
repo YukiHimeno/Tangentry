@@ -23,6 +23,20 @@ export default {
   out: '../build',
   frontendDist: './web/dist',
   resources: ['../docs/licenses'],
+  // Used only by the manually dispatched experimental mobile workflow.
+  ...(process.env.TANGENTRY_MOBILE_ANDROID_KEYSTORE ? {
+    android: {
+      keystore: process.env.TANGENTRY_MOBILE_ANDROID_KEYSTORE,
+      keyAlias: process.env.TANGENTRY_MOBILE_ANDROID_KEY_ALIAS,
+    },
+  } : {}),
+  ...(process.env.TANGENTRY_MOBILE_IOS_PROFILE ? {
+    ios: {
+      team: process.env.TANGENTRY_MOBILE_IOS_TEAM,
+      provisioningProfile: process.env.TANGENTRY_MOBILE_IOS_PROFILE,
+      distribution: 'app-store',
+    },
+  } : {}),
   ...(updatePublicKey
     ? { updates: { publicKey: updatePublicKey, github: 'YukiHimeno/Tangentry' } }
     : {}),

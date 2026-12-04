@@ -117,6 +117,14 @@ E2E 使用 [`src/web/tests/server`](../src/web/tests/server/main.go)：真实服
 5. `src/internal/transport/http/routes_*.go`：如需新接口，先在 `ports_*.go` 声明接口；
 6. `src/web/src/features/<feature>/`：前端界面，纯逻辑配单元测试。
 
+## 发现流的多样性
+
+默认漫游流会在同一来源、相同用户反馈优先级的候选中，参考最近 4 条的作者和已有分类，从后面最多 8 条内做有限调整。它不移除候选，也不改动用户明确选择的来源、主题、最新或随机视图。续页会考虑已展示的前缀。实现和边界测试见 `src/internal/discovery/batch.go` 与 `batch_test.go`。
+
+这一规则借鉴了 [Carbonell 与 Goldstein（1998）的 MMR](https://doi.org/10.1145/290941.291025) 对相关性与新颖性之间权衡的思路，并非完整 MMR 实现。[Nguyen 等（2014）对 MovieLens 的观察](https://doi.org/10.1145/2566486.2568012)与 [Bakshy 等（2015）对新闻曝光的研究](https://doi.org/10.1126/science.aaa1160)也提示，推荐排序、可用候选和用户选择都会影响实际曝光。
+
+作者和分类只是有限的多样性指标，不能判断观点，也不能证明消除了信息茧房；缺少候选或元数据时无法创造多样性，长期效果需要实际评估。
+
 ## 数据库迁移
 
 - 新增文件 `src/internal/adapters/sqlite/migrations/NNN_description.sql`，编号递增且不可复用；

@@ -1,0 +1,177 @@
+name: Experimental mobile builds
+
+on:
+  push:
+    branches: [mobile-diverse-signed-builds]
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Mobile platform to build
+        type: choice
+        options: [android, ios, both]
+        default: android
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Experimental Android signed build
+    if: github.event_name == 'push' || inputs.platform == 'android' || inputs.platform == 'both'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.21.0'
+          cache: npm
+          cache-dependency-path: src/web/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK and NDK
+        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.2.12479018'
+      - name: Upgrade MyGo in this runner only
+        working-directory: src
+        run: go get github.com/egoist/mygo@v0.11.1 && go mod tidy
+      - name: Build frontend
+        working-directory: src/web
+        run: npm ci --no-audit --no-fund && npm run build
+      - name: Prepare Android signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          MYGO_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          MYGO_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          TANGENTRY_MOBILE_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          for name in ANDROID_KEYSTORE_BASE64 MYGO_ANDROID_KEYSTORE_PASSWORD MYGO_ANDROID_KEY_PASSWORD TANGENTRY_MOBILE_ANDROID_KEY_ALIAS; do
+            [[ -n "${!name}" ]] || { echo "::error::Missing Android signing secret: $name"; exit 1; }
+          done
+          umask 077
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/android-upload.jks"
+          test -s "$RUNNER_TEMP/android-upload.jks"
+          keytool -list -keystore "$RUNNER_TEMP/android-upload.jks" -alias "$TANGENTRY_MOBILE_ANDROID_KEY_ALIAS" -storepass:env MYGO_ANDROID_KEYSTORE_PASSWORD > /dev/null
+      - name: Build Android APK and AAB
+        working-directory: src
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
+          TANGENTRY_MOBILE_ANDROID_KEYSTORE: ${{ runner.temp }}/android-upload.jks
+          TANGENTRY_MOBILE_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          MYGO_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          MYGO_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: go tool mygo build -platform android/arm64
+      - name: Verify signed outputs
+        shell: bash
+        env:
+          MYGO_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          TANGENTRY_MOBILE_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          apks=(build/android/*.apk)
+          aabs=(build/android/*.aab)
+          [[ ${#apks[@]} == 1 && ${#aabs[@]} == 1 ]] || { echo '::error::Expected one APK and one AAB'; exit 1; }
+          expected=$(keytool -exportcert -keystore "$RUNNER_TEMP/android-upload.jks" -alias "$TANGENTRY_MOBILE_ANDROID_KEY_ALIAS" -storepass:env MYGO_ANDROID_KEYSTORE_PASSWORD | openssl dgst -sha256 | cut -d' ' -f2)
+          apk_info=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "${apks[0]}")
+          apk_digest=$(printf '%s\n' "$apk_info" | grep 'Signer #1 certificate SHA-256 digest:' | cut -d' ' -f6 | tr '[:upper:]' '[:lower:]')
+          jarsigner -verify "${aabs[0]}" | grep -F 'jar verified.'
+          aab_digest=$(keytool -J-Duser.language=en -printcert -jarfile "${aabs[0]}" | grep 'SHA256:' | cut -d: -f2- | tr -d '[:space:]:' | tr '[:upper:]' '[:lower:]')
+          [[ -n "$expected" && "$apk_digest" == "$expected" && "$aab_digest" == "$expected" ]] || { echo '::error::Android signing certificate does not match the configured keystore'; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: experimental-android-arm64-${{ github.sha }}
+          path: |
+            build/android/*.apk
+            build/android/*.aab
+          if-no-files-found: error
+          retention-days: 7
+      - name: Remove Android signing material
+        if: always()
+        run: rm -f "$RUNNER_TEMP/android-upload.jks"
+
+  ios:
+    name: Experimental iOS signed build
+    if: inputs.platform == 'ios' || inputs.platform == 'both'
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.21.0'
+          cache: npm
+          cache-dependency-path: src/web/package-lock.json
+      - name: Upgrade MyGo in this runner only
+        working-directory: src
+        run: go get github.com/egoist/mygo@v0.11.1 && go mod tidy
+      - name: Build frontend
+        working-directory: src/web
+        run: npm ci --no-audit --no-fund && npm run build
+      - name: Install Apple signing identity and profile
+        shell: bash
+        env:
+          IOS_CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+          TANGENTRY_MOBILE_IOS_TEAM: ${{ secrets.IOS_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          for name in IOS_CERTIFICATE_BASE64 IOS_CERTIFICATE_PASSWORD IOS_PROVISIONING_PROFILE_BASE64 TANGENTRY_MOBILE_IOS_TEAM; do
+            [[ -n "${!name}" ]] || { echo "::error::Missing Apple signing secret: $name"; exit 1; }
+          done
+          umask 077
+          printf '%s' "$IOS_CERTIFICATE_BASE64" | base64 -D > "$RUNNER_TEMP/ios-signing.p12"
+          printf '%s' "$IOS_PROVISIONING_PROFILE_BASE64" | base64 -D > "$RUNNER_TEMP/ios.mobileprovision"
+          test -s "$RUNNER_TEMP/ios-signing.p12"
+          test -s "$RUNNER_TEMP/ios.mobileprovision"
+          keychain_password="$(openssl rand -hex 32)"
+          echo "::add-mask::$keychain_password"
+          security create-keychain -p "$keychain_password" "$RUNNER_TEMP/mobile-signing.keychain-db"
+          security set-keychain-settings -lut 21600 "$RUNNER_TEMP/mobile-signing.keychain-db"
+          security unlock-keychain -p "$keychain_password" "$RUNNER_TEMP/mobile-signing.keychain-db"
+          security import "$RUNNER_TEMP/ios-signing.p12" -k "$RUNNER_TEMP/mobile-signing.keychain-db" -P "$IOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$RUNNER_TEMP/mobile-signing.keychain-db"
+          security list-keychains -d user -s "$RUNNER_TEMP/mobile-signing.keychain-db"
+          echo "TANGENTRY_MOBILE_IOS_PROFILE=$RUNNER_TEMP/ios.mobileprovision" >> "$GITHUB_ENV"
+      - name: Build iOS IPA
+        working-directory: src
+        env:
+          TANGENTRY_MOBILE_IOS_TEAM: ${{ secrets.IOS_TEAM_ID }}
+        run: go tool mygo build -platform ios
+      - name: Verify signed output
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          ipas=(build/ios-arm64/*.ipa)
+          [[ ${#ipas[@]} == 1 ]] || { echo '::error::Expected one IPA'; exit 1; }
+          mkdir -p "$RUNNER_TEMP/ipa-check"
+          ditto -x -k "${ipas[0]}" "$RUNNER_TEMP/ipa-check"
+          apps=("$RUNNER_TEMP"/ipa-check/Payload/*.app)
+          [[ ${#apps[@]} == 1 ]] || { echo '::error::Expected one app in IPA'; exit 1; }
+          codesign --verify --deep --strict --verbose=2 "${apps[0]}"
+          test -s "${apps[0]}/embedded.mobileprovision"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: experimental-ios-${{ github.sha }}
+          path: build/ios-arm64/*.ipa
+          if-no-files-found: error
+          retention-days: 7
+      - name: Remove signing material
+        if: always()
+        shell: bash
+        run: |
+          security delete-keychain "$RUNNER_TEMP/mobile-signing.keychain-db" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/ios-signing.p12" "$RUNNER_TEMP/ios.mobileprovision"

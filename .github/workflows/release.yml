@@ -134,10 +134,88 @@ jobs:
             echo "::warning::src/updater/mygo-update.pub is missing; MyGo auto-update signing is not enabled and no update manifests will be generated."
           fi
 
+      - name: Prepare macOS package
+        run: |
+          npm --prefix src/web ci
+          npm --prefix src/web run build
+          node src/tools/desktop/prepare.mjs --platform darwin/${{ matrix.arch }}
+
+      - name: Configure macOS signing
+        shell: bash
+        env:
+          APPLE_CERTIFICATE_P12_BASE64: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_NOTARY_API_KEY_P8_BASE64: ${{ secrets.APPLE_NOTARY_API_KEY_P8_BASE64 }}
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$APPLE_CERTIFICATE_P12_BASE64" && -z "$APPLE_CERTIFICATE_PASSWORD" && -z "$APPLE_SIGNING_IDENTITY" && -z "$APPLE_NOTARY_API_KEY_P8_BASE64" && -z "$APPLE_NOTARY_KEY_ID" && -z "$APPLE_NOTARY_ISSUER_ID" ]]; then
+            echo "::warning::Apple signing credentials are not configured; the package will be ad-hoc signed and not notarized."
+            exit 0
+          fi
+          if [[ -z "$APPLE_CERTIFICATE_P12_BASE64" || -z "$APPLE_CERTIFICATE_PASSWORD" || -z "$APPLE_SIGNING_IDENTITY" ]]; then
+            echo "::error::Apple signing requires certificate, password, and signing identity."
+            exit 1
+          fi
+          if [[ -n "$APPLE_NOTARY_API_KEY_P8_BASE64$APPLE_NOTARY_KEY_ID$APPLE_NOTARY_ISSUER_ID" ]] && [[ -z "$APPLE_NOTARY_API_KEY_P8_BASE64" || -z "$APPLE_NOTARY_KEY_ID" || -z "$APPLE_NOTARY_ISSUER_ID" ]]; then
+            echo "::error::Notarization requires the API key, key ID, and issuer ID."
+            exit 1
+          fi
+          umask 077
+          keychain="$RUNNER_TEMP/omartangentry-signing.keychain-db"
+          cert="$RUNNER_TEMP/omartangentry-signing.p12"
+          keychain_password="$(openssl rand -hex 32)"
+          echo "::add-mask::$keychain_password"
+          printf '%s' "$APPLE_CERTIFICATE_P12_BASE64" | base64 -D > "$cert"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$cert" -k "$keychain" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain"
+          rm -f "$cert"
+          echo "MACOS_SIGNING_IDENTITY=$APPLE_SIGNING_IDENTITY" >> "$GITHUB_ENV"
+          if [[ -n "$APPLE_NOTARY_API_KEY_P8_BASE64" ]]; then
+            notary_key="$RUNNER_TEMP/omartangentry-notary.p8"
+            printf '%s' "$APPLE_NOTARY_API_KEY_P8_BASE64" | base64 -D > "$notary_key"
+            xcrun notarytool store-credentials omartangentry-notary --key "$notary_key" --key-id "$APPLE_NOTARY_KEY_ID" --issuer "$APPLE_NOTARY_ISSUER_ID" --keychain "$keychain"
+            rm -f "$notary_key"
+            echo "MACOS_NOTARY_PROFILE=omartangentry-notary" >> "$GITHUB_ENV"
+            echo "NOTARY_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+          fi
+
       - name: Build macOS package
+        working-directory: src
         env:
           MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
-        run: make desktop-build PLATFORMS=darwin/${{ matrix.arch }}
+        run: go tool mygo build -platform darwin/${{ matrix.arch }}
+
+      - name: Verify macOS signatures
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${MACOS_SIGNING_IDENTITY:-}" ]]; then exit 0; fi
+          shopt -s nullglob
+          apps=(build/darwin-${{ matrix.arch }}/*.app)
+          dmgs=(build/darwin-${{ matrix.arch }}/*.dmg)
+          if (( ${#apps[@]} != 1 || ${#dmgs[@]} != 1 )); then
+            echo "::error::Expected one signed app and DMG."
+            exit 1
+          fi
+          codesign --verify --deep --strict --verbose=2 "${apps[0]}"
+          codesign --verify --verbose=2 "${dmgs[0]}"
+          if [[ -n "${MACOS_NOTARY_PROFILE:-}" ]]; then
+            xcrun stapler validate "${apps[0]}"
+            xcrun stapler validate "${dmgs[0]}"
+          fi
+
+      - name: Clean up macOS signing materials
+        if: always()
+        shell: bash
+        run: |
+          rm -f "$RUNNER_TEMP/omartangentry-signing.p12" "$RUNNER_TEMP/omartangentry-notary.p8"
+          security delete-keychain "$RUNNER_TEMP/omartangentry-signing.keychain-db" 2>/dev/null || true
 
       - name: Collect macOS assets
         shell: bash
@@ -192,8 +270,44 @@ jobs:
       - name: Set desktop app version from tag
         run: echo "TANGENTRY_VERSION=${RELEASE_TAG#v}" >> "$GITHUB_ENV"
 
+      - name: Prepare Windows and Linux packages
+        run: |
+          npm --prefix src/web ci
+          npm --prefix src/web run build
+          node src/tools/desktop/prepare.mjs --platform windows/amd64,windows/arm64,linux/amd64,linux/arm64
+
+      - name: Configure Windows signing
+        shell: bash
+        env:
+          WINDOWS_CERTIFICATE_PFX_BASE64: ${{ secrets.WINDOWS_CERTIFICATE_PFX_BASE64 }}
+          MYGO_WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.MYGO_WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$WINDOWS_CERTIFICATE_PFX_BASE64" && -z "$MYGO_WINDOWS_CERTIFICATE_PASSWORD" ]]; then
+            echo "::warning::Windows signing credentials are not configured; the packages will be unsigned."
+            exit 0
+          fi
+          if [[ -z "$WINDOWS_CERTIFICATE_PFX_BASE64" || -z "$MYGO_WINDOWS_CERTIFICATE_PASSWORD" ]]; then
+            echo "::error::Windows signing requires both the PFX and its password."
+            exit 1
+          fi
+          umask 077
+          cert="$RUNNER_TEMP/omartangentry-windows.pfx"
+          printf '%s' "$WINDOWS_CERTIFICATE_PFX_BASE64" | base64 --decode > "$cert"
+          sudo apt-get update -qq
+          sudo apt-get install -y osslsigncode
+          echo "WINDOWS_CERTIFICATE_FILE=$cert" >> "$GITHUB_ENV"
+
       - name: Build Windows and Linux packages
-        run: make desktop-build PLATFORMS=windows/amd64,windows/arm64,linux/amd64,linux/arm64
+        working-directory: src
+        env:
+          MYGO_WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.MYGO_WINDOWS_CERTIFICATE_PASSWORD }}
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+        run: go tool mygo build -platform windows/amd64,windows/arm64,linux/amd64,linux/arm64
+
+      - name: Clean up Windows signing materials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/omartangentry-windows.pfx"
 
       - name: Pack Windows and Linux assets
         shell: bash
@@ -245,6 +359,34 @@ jobs:
               exit 1
             fi
           done
+
+      - name: Sign Linux release packages
+        shell: bash
+        env:
+          LINUX_SIGNING_PRIVATE_KEY: ${{ secrets.LINUX_SIGNING_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$LINUX_SIGNING_PRIVATE_KEY" ]]; then
+            echo "::warning::LINUX_SIGNING_PRIVATE_KEY is not configured; Linux packages will not have detached signatures."
+            exit 0
+          fi
+          umask 077
+          key="$RUNNER_TEMP/omartangentry-linux-signing.key"
+          pub="$RUNNER_TEMP/omartangentry-linux-signing.pub"
+          trap 'rm -f "$key" "$pub"' EXIT
+          printf '%s\n' "$LINUX_SIGNING_PRIVATE_KEY" > "$key"
+          openssl x509 -in src/updater/linux-release-cert.pem -pubkey -noout > "$pub"
+          shopt -s nullglob
+          archives=(release-assets/*.deb release-assets/*-linux-*.tar.gz)
+          if (( ${#archives[@]} != 4 )); then
+            echo "::error::Expected four Linux packages to sign."
+            exit 1
+          fi
+          for archive in "${archives[@]}"; do
+            openssl dgst -sha256 -sign "$key" -out "$archive.sig" "$archive"
+            openssl dgst -sha256 -verify "$pub" -signature "$archive.sig" "$archive"
+          done
+          cp src/updater/linux-release-cert.pem release-assets/linux-release-cert.pem
 
       - name: Upload Windows and Linux packages
         uses: actions/upload-artifact@v4
@@ -354,7 +496,7 @@ jobs:
           test "$(find release-assets -maxdepth 1 -type f | wc -l | tr -d ' ')" -gt 0
           find release-assets -maxdepth 1 -type f -print | while read -r asset; do
             case "$asset" in
-              *.dmg|*.zip|*.deb|*.tar.gz|*.delta|*/update-*.json) ;;
+              *.dmg|*.zip|*.deb|*.tar.gz|*.delta|*.sig|*/linux-release-cert.pem|*/update-*.json) ;;
               *) echo "Unexpected release asset: $asset" >&2; exit 1 ;;
             esac
           done

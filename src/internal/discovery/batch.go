@@ -346,6 +346,7 @@ func (s *BatchService) Create(ctx context.Context, request BatchRequest) (BatchR
 		}
 	}
 	all = selectBatchOrder(all, request, carried)
+	all = diversifyWanderCandidates(request, nil, all)
 	projectBatchCandidates(all)
 	snapshot = batchSnapshot{Candidates: all, Status: status, NextPages: nextPages, Exhausted: exhausted}
 	// If every source starts empty but advertises a continuation, fetch one
@@ -510,7 +511,9 @@ sources:
 	offset = min(offset, len(snapshot.Candidates))
 	prefix := append([]batchCandidate(nil), snapshot.Candidates[:offset]...)
 	tail := append(append([]batchCandidate(nil), snapshot.Candidates[offset:]...), newCandidates...)
-	snapshot.Candidates = append(prefix, interleaveBatchCandidates(tail)...)
+	tail = interleaveBatchCandidates(tail)
+	tail = diversifyWanderCandidates(request, prefix, tail)
+	snapshot.Candidates = append(prefix, tail...)
 	return nil
 }
 
@@ -903,6 +906,91 @@ func interleaveBatchCandidates(candidates []batchCandidate) []batchCandidate {
 		}
 	}
 	return result
+}
+
+// diversifyWanderCandidates makes bounded, same-source swaps when known author
+// or category metadata repeats in the recent stream. It does not infer topics
+// or viewpoints, and never crosses an explicit feedback priority boundary.
+// Prefix supplies already displayed items when a snapshot is extended.
+func diversifyWanderCandidates(request BatchRequest, prefix, candidates []batchCandidate) []batchCandidate {
+	if request.View != "wander" || request.Source != "" || request.Topic != "" || len(candidates) < 2 {
+		return candidates
+	}
+	const window, lookahead = 4, 8
+	result := append([]batchCandidate(nil), candidates...)
+	recent := append([]batchCandidate(nil), prefix[max(0, len(prefix)-window):]...)
+	for i := range result {
+		base := result[i]
+		basePenalty := diversityPenalty(base, recent)
+		best, bestPenalty := i, basePenalty
+		for j := i + 1; j < len(result) && j <= i+lookahead; j++ {
+			candidate := result[j]
+			if candidate.Source != base.Source {
+				continue
+			}
+			if feedbackPriority(candidate) != feedbackPriority(base) {
+				break
+			}
+			if !hasDiverseMetadata(base.Item, candidate.Item) {
+				continue
+			}
+			if penalty := diversityPenalty(candidate, recent); penalty < bestPenalty {
+				best, bestPenalty = j, penalty
+			}
+		}
+		result[i], result[best] = result[best], result[i]
+		recent = append(recent, result[i])
+		if len(recent) > window {
+			recent = recent[1:]
+		}
+	}
+	return result
+}
+
+func feedbackPriority(candidate batchCandidate) int {
+	if strings.HasPrefix(candidate.FeedbackReason, "因你选择想多看看：") {
+		return 1
+	}
+	if strings.HasPrefix(candidate.FeedbackReason, "因你选择暂时少些：") {
+		return -1
+	}
+	return 0
+}
+
+func diversityAuthor(item content.Item) string {
+	author := strings.TrimSpace(item.AuthorID)
+	if author == "" {
+		author = strings.TrimSpace(item.Author)
+	}
+	if author == "" {
+		return ""
+	}
+	return strings.ToLower(item.Platform + "\x00" + author)
+}
+
+func diversityCategory(item content.Item) string {
+	return strings.ToLower(strings.TrimSpace(item.Category))
+}
+
+func hasDiverseMetadata(a, b content.Item) bool {
+	authorA, authorB := diversityAuthor(a), diversityAuthor(b)
+	categoryA, categoryB := diversityCategory(a), diversityCategory(b)
+	return authorA != "" && authorB != "" && authorA != authorB ||
+		categoryA != "" && categoryB != "" && categoryA != categoryB
+}
+
+func diversityPenalty(candidate batchCandidate, recent []batchCandidate) int {
+	author, category := diversityAuthor(candidate.Item), diversityCategory(candidate.Item)
+	penalty := 0
+	for _, previous := range recent {
+		if author != "" && author == diversityAuthor(previous.Item) {
+			penalty += 2
+		}
+		if category != "" && category == diversityCategory(previous.Item) {
+			penalty++
+		}
+	}
+	return penalty
 }
 
 func validateBatchRequest(request *BatchRequest) error {

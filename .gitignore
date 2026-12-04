@@ -18,6 +18,15 @@ bin/
 !.env.example
 *.cookies.txt
 *.log
+# Signing keys and certificate bundles must stay outside the repository.
+*.key
+*.p8
+*.p12
+*.pfx
+*.keystore
+*.jks
+*.pem
+!src/updater/linux-release-cert.pem
 
 /src/web/public/pdfjs/
 # Documentation is local-only; dependency licenses are published.

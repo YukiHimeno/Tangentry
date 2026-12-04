@@ -479,6 +479,96 @@ func TestBatchContinuesRoundRobinAfterSourcesNeedNextPage(t *testing.T) {
 	}
 }
 
+func TestBatchWanderDiversifiesCategoriesAndKeepsCursorStable(t *testing.T) {
+	items := make([]content.Item, 0, 12)
+	for i := 0; i < 12; i++ {
+		item := batchItem("bilibili", strconv.Itoa(i), "文章", "same author", int64(12-i))
+		item.Category = "科技"
+		if i == 2 || i == 10 {
+			item.Category = "艺术"
+		}
+		items = append(items, item)
+	}
+	snapshots := &batchSnapshots{}
+	service := NewBatchService(batchProvider{feeds: map[string]Feed{"bilibili": {Items: items}}}, nil, []string{"bilibili"}, snapshots)
+	request := BatchRequest{View: "wander", Size: 10, Seed: 2}
+	first, err := service.Create(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(first.Items) != 10 || first.Items[0].Item.PlatformID != "0" || first.Items[1].Item.PlatformID != "2" {
+		t.Fatalf("category diversity not applied to stream: %+v", first.Items)
+	}
+	request.Cursor = first.NextCursor
+	second, err := service.Create(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, entry := range append(first.Items, second.Items...) {
+		if seen[entry.Item.ID] {
+			t.Fatalf("duplicate across cursor pages: %s", entry.Item.ID)
+		}
+		seen[entry.Item.ID] = true
+	}
+	if len(seen) != len(items) {
+		t.Fatalf("pagination lost items: got %d, want %d", len(seen), len(items))
+	}
+}
+
+func TestWanderDiversityRespectsPreferencesAndFilters(t *testing.T) {
+	makeCandidate := func(id, author, category, reason string) batchCandidate {
+		item := batchItem("bilibili", id, id, author, 1)
+		item.Category = category
+		return batchCandidate{Item: item, Source: "bilibili", FeedbackReason: reason}
+	}
+	more := "因你选择想多看看：喜欢"
+	less := "因你选择暂时少些：较少"
+	candidates := []batchCandidate{
+		makeCandidate("1", "a", "科技", more),
+		makeCandidate("2", "a", "科技", more),
+		makeCandidate("3", "b", "艺术", more),
+		makeCandidate("4", "c", "音乐", ""),
+		makeCandidate("5", "d", "体育", less),
+	}
+	got := diversifyWanderCandidates(BatchRequest{View: "wander"}, nil, candidates)
+	want := []string{"1", "3", "2", "4", "5"}
+	for i, id := range want {
+		if got[i].Item.PlatformID != id {
+			t.Fatalf("diversity or feedback priority: got %v, want %v", got, want)
+		}
+	}
+	for _, request := range []BatchRequest{
+		{View: "latest"}, {View: "random"}, {View: "topic", Topic: "科技"},
+		{View: "wander", Source: "bilibili"}, {View: "wander", Topic: "科技"},
+	} {
+		unchanged := diversifyWanderCandidates(request, nil, candidates)
+		for i := range candidates {
+			if unchanged[i].Item.ID != candidates[i].Item.ID {
+				t.Fatalf("explicit selection reordered for %+v", request)
+			}
+		}
+	}
+}
+
+func TestWanderDiversityUsesDisplayedPrefixAndDoesNotInventMetadata(t *testing.T) {
+	item := func(id, author, category string) batchCandidate {
+		value := batchItem("bilibili", id, id, author, 1)
+		value.Category = category
+		return batchCandidate{Item: value, Source: "bilibili"}
+	}
+	prefix := []batchCandidate{item("old", "a", "科技")}
+	tail := []batchCandidate{item("repeat", "a", "科技"), item("unknown", "", ""), item("different", "b", "艺术")}
+	got := diversifyWanderCandidates(BatchRequest{View: "wander"}, prefix, tail)
+	if got[0].Item.PlatformID != "different" || prefix[0].Item.PlatformID != "old" {
+		t.Fatalf("continuation did not account for displayed prefix: %+v", got)
+	}
+	unknownOnly := diversifyWanderCandidates(BatchRequest{View: "wander"}, prefix, tail[:2])
+	if unknownOnly[0].Item.PlatformID != "repeat" {
+		t.Fatalf("missing metadata should not count as diversity: %+v", unknownOnly)
+	}
+}
+
 func TestBatchAppliesFeedbackWithoutBreakingSourceRotation(t *testing.T) {
 	service := NewBatchService(batchProvider{feeds: map[string]Feed{
 		"bilibili": {Items: []content.Item{batchItem("bilibili", "b1", "一", "creator", 3), batchItem("bilibili", "b2", "二", "other", 2)}},
