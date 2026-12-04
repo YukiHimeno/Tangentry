@@ -16,7 +16,7 @@ const scopes: Scope[] = [
 ]
 
 type ActivityData = { runs: { id: string; client: string; trigger: string; state: string; startedAt: number; error?: string }[]; audit: { runId?: string; action: string; networkFetch: boolean; externalProcessing: boolean; outcome: string; createdAt: number }[] }
-type Payload = { settings: { enabled: boolean; scopes: string[] }; status: { running: boolean; protocolVersion: string; endpoint?: string; connectionFile?: string; scopes: string[] }; activity: ActivityData }
+type Payload = { settings: { enabled: boolean; scopes: string[] }; status: { running: boolean; protocolVersion: string; endpoint?: string; connectionFile?: string; bridgePath?: string; scopes: string[] }; activity: ActivityData }
 
 function runStateLabel(state: string) { return state === 'completed' ? '已完成' : state === 'failed' ? '失败' : state === 'cancelled' ? '已取消' : '进行中' }
 function outcomeLabel(outcome: string) { return outcome === 'ok' ? '成功' : '失败' }
@@ -28,6 +28,7 @@ export function AgentSettingsPage({ active = true }: { active?: boolean }) {
   const [selected, setSelected] = useState<string[]>([])
   const [message, setMessage] = useState('')
   const [copyMessage, setCopyMessage] = useState('')
+  const [manualBridgePath, setManualBridgePath] = useState('')
   const [pending, setPending] = useState(false)
   const scopeTimer = useRef<number | null>(null)
 
@@ -78,10 +79,12 @@ export function AgentSettingsPage({ active = true }: { active?: boolean }) {
     } catch { setCopyMessage('无法复制，请手动选择后复制。') }
   }
   const copyPath = async () => { if (payload?.status.connectionFile) await copy(payload.status.connectionFile, '连接文件路径已复制。') }
+  const bridgePath = payload?.status.bridgePath || manualBridgePath.trim()
+  const config = payload?.status.connectionFile && bridgePath.startsWith('/')
+    ? JSON.stringify({ mcpServers: { tangentry: { command: bridgePath, args: ['--connection-file', payload.status.connectionFile] } } }, null, 2)
+    : ''
   const copyConfig = async () => {
-    if (!payload?.status.connectionFile) return
-    const config = { mcpServers: { tangentry: { command: 'tangentry-mcp', args: ['--connection-file', payload.status.connectionFile] } } }
-    await copy(JSON.stringify(config, null, 2), 'MCP 配置已复制。')
+    if (config) await copy(config, 'MCP 配置已复制。')
   }
   const rotateToken = async () => {
     if (!payload) return
@@ -95,7 +98,7 @@ export function AgentSettingsPage({ active = true }: { active?: boolean }) {
   }
   const running = Boolean(payload?.status.running)
 
-  return <SettingsActionPage className="settings-action-agent" title="Agent 与 MCP" description="让 Claude、Cursor 等外部 Agent 在本机通过 MCP 使用 Tangentry 的研究能力。" status={<SettingsStatus tone={running ? 'positive' : 'neutral'}>{running ? '本机服务运行中' : '服务未启动'}</SettingsStatus>}>
+  return <SettingsActionPage className="settings-action-agent" title="Agent 与 MCP" description="连接 WorkBuddy、Claude、Cursor 等本机 MCP 客户端，使用 OmarTangentry 的研究能力。" status={<SettingsStatus tone={running ? 'positive' : 'neutral'}>{running ? '本机服务运行中' : '服务未启动'}</SettingsStatus>}>
     <SettingsTask>
       <div className="settings-list-card"><SettingsRow setting="agent-enabled" title="启用 Agent Gateway" description="只监听 127.0.0.1，开关立即生效，无需另外保存。">
         <input className="settings-switch" role="switch" aria-label="启用 Agent Gateway" type="checkbox" checked={enabled} disabled={!payload || pending} onChange={event => { const next = event.target.checked; setEnabled(next); void save(next, selected) }}/>
@@ -112,12 +115,22 @@ export function AgentSettingsPage({ active = true }: { active?: boolean }) {
         }}/>
       </SettingsRow>)}</div>
     </SettingsTask>
-    <SettingsTask title="连接 MCP 客户端" description="把配置粘贴到客户端的 MCP 设置中">
+    <SettingsTask title="连接 WorkBuddy" description="通过本机 stdio 桥接连接，也适用于其他 MCP 客户端。">
       <div className="settings-list-card" data-setting="agent-connection">
-        {payload?.status.connectionFile ? <div className="agent-config">
-          <pre>{JSON.stringify({ mcpServers: { tangentry: { command: 'tangentry-mcp', args: ['--connection-file', payload.status.connectionFile] } } }, null, 2)}</pre>
-          <button type="button" className="button button-secondary" onClick={() => void copyConfig()}><Copy size={14}/>复制配置</button>
-        </div> : <p className="settings-empty">启用 Agent 后，这里会显示 MCP 客户端配置。</p>}
+        <div className="agent-config">
+          <p>适用于同一台 macOS 或 Linux 机器上的同一用户。Windows 暂不支持 Agent Gateway；容器或远程服务器不能直接通过此方式连接宿主机。此方案尚未在实际 WorkBuddy 客户端中验证。</p>
+          <ol>
+            <li>在上方启用 Agent Gateway，按需选择授权范围，并保持 OmarTangentry 运行。</li>
+            <li>复制下方配置。在 WorkBuddy 的「插件 → MCP 服务器 → 配置 MCP」中添加并保存；已有配置时只合并 <code>tangentry</code> 条目。</li>
+            <li>按 WorkBuddy 提示信任并启用服务，检查连接状态，尝试列出工具。界面以所用 WorkBuddy 版本为准。</li>
+          </ol>
+          <p>连接文件包含令牌，请勿分享文件内容。令牌有效期为 24 小时；过期后请轮换令牌并重启 WorkBuddy 的 MCP 服务。</p>
+          {!payload?.status.bridgePath && running && <label className="agent-bridge-label">MCP 桥接程序绝对路径
+            <input className="agent-bridge-input" value={manualBridgePath} onChange={event => setManualBridgePath(event.target.value)} placeholder="/absolute/path/to/tangentry-mcp" />
+            <span>未找到桌面包提供的桥接程序。旧桌面包或服务端构建需在匹配版本的源码仓库根目录运行 <code>mkdir -p build &amp;&amp; (cd src &amp;&amp; go build -o ../build/tangentry-mcp ./cmd/tangentry-mcp)</code>，然后填写该程序在同一台机器上的绝对路径。</span>
+          </label>}
+          {config ? <><pre>{config}</pre><button type="button" className="button button-secondary" onClick={() => void copyConfig()}><Copy size={14}/>复制 WorkBuddy 配置</button></> : <p>{running ? '填写桥接程序绝对路径后即可生成配置。' : '启用 Agent Gateway 后显示连接配置。'}</p>}
+        </div>
         <SettingsRow title="连接文件" description={<span className="settings-mono">{payload?.status.connectionFile || '尚未生成连接文件'}</span>}>
           <button type="button" className="button button-secondary" disabled={!payload?.status.connectionFile} onClick={() => void copyPath()}><Copy size={14}/>复制路径</button>
         </SettingsRow>

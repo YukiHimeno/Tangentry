@@ -19,7 +19,7 @@ import (
 
 func main() {
 	if err := run(); err != nil {
-		slog.Error("Tangentry desktop failed", "error", err)
+		slog.Error("OmarTangentry desktop failed", "error", err)
 		os.Exit(1)
 	}
 }
@@ -40,7 +40,7 @@ func run() (runErr error) {
 	}
 	defer func() {
 		if runErr != nil {
-			slog.Error("Tangentry desktop failed", "error", runErr)
+			slog.Error("OmarTangentry desktop failed", "error", runErr)
 		}
 		_ = logFile.Close()
 	}()

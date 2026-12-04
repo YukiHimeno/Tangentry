@@ -57,6 +57,9 @@ func (s *Service) Resolve(ctx context.Context, raw string) (ResolvedSource, erro
 			return result, ErrInvalid
 		}
 		host := strings.ToLower(u.Hostname())
+		if host == "mp.weixin.qq.com" {
+			return result, &discovery.PlatformError{Message: "公众号文章链接不能用于订阅更新，请提供第三方服务生成的 RSS / Atom 地址。"}
+		}
 		for _, domain := range []string{"youtube.com", "youtu.be", "bilibili.com", "b23.tv", "xiaoyuzhoufm.com", "xiaohongshu.com", "xhslink.com", "douyin.com", "iesdouyin.com", "tiktok.com", "twitter.com", "x.com"} {
 			if host == domain || strings.HasSuffix(host, "."+domain) {
 				return result, &discovery.PlatformError{Message: "这个地址不是可订阅的频道或 RSS，请使用创作者频道地址或 RSS 订阅地址。"}

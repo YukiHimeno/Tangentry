@@ -1,16 +1,21 @@
 import { chmod, cp, lstat, readdir, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { checksumOf, download, extract, text } from './common.mjs'
+import { download, extract, text } from './common.mjs'
 
 // Official prebuilt tools for the platforms Homebrew cannot supply.
 // Windows gets BtbN FFmpeg-Builds, GPL shared builds: ffmpeg and ffprobe share
 // one copy of the libraries, half the size of the static builds. Linux
 // packages depend on the distribution's FFmpeg instead.
-const ffmpegChannel = { release: 'n9.0', version: '9.0' }
+// Pin a dated BtbN release and its published SHA-256 digests together. The
+// moving `latest` release drops old branches and replaces archives in place.
+// BtbN retains the last build of each month for two years; update before expiry.
+const ffmpegRelease = 'autobuild-2026-11-30-12-45'
+const ffmpegVersion = 'n9.1-7-gb19b76de55'
+const ffmpegABI = '9.1'
 const whisperRelease = 'b5454' // ggml-org/whisper.cpp CPU builds, checksums from the release
 const platforms = {
-  'windows-amd64': { ffmpeg: 'win64', whisper: ['whisper-bin-x64.zip', '6ba69e3482d7826214f90a6a9c84ca07782aec1e1d0c6a7c30c994fd5d816ccb'] },
-  'windows-arm64': { ffmpeg: 'winarm64', whisper: ['whisper-bin-win-cpu-arm64.zip', '28c37e7b598c3d9bbfef94f3bd67f2ee6f12b7c86f3da5edcf5e4308d615ff6d'] },
+  'windows-amd64': { ffmpeg: ['win64', '65b78c3dd8e2885e1ac98f8ff39ae04fde4d88e9373fe30f24b87a4644ff3df4'], whisper: ['whisper-bin-x64.zip', '6ba69e3482d7826214f90a6a9c84ca07782aec1e1d0c6a7c30c994fd5d816ccb'] },
+  'windows-arm64': { ffmpeg: ['winarm64', '5345e39b2db418beea68b6a89786510136075ab01c2ac4907d2fca0a5279197a'], whisper: ['whisper-bin-win-cpu-arm64.zip', '28c37e7b598c3d9bbfef94f3bd67f2ee6f12b7c86f3da5edcf5e4308d615ff6d'] },
   'linux-amd64': { whisper: ['whisper-bin-ubuntu-x64.tar.gz', 'a72becf15d7917f990f6313867a52638b82b7f9ef237fb0c980dac56a135781c'] },
   'linux-arm64': { whisper: ['whisper-bin-ubuntu-arm64.tar.gz', '6b95ebfc60447df48e70ef00a73bdc3f41679ed2d01ef465827206a2ff325149'] },
 }
@@ -43,10 +48,10 @@ export async function installPrebuiltTools(target, { bin, licenses, cache }) {
   try {
     // FFmpeg and ffprobe with their DLLs beside them, on Windows only.
     if (windows) {
-      const ffmpegRelease = 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest'
-      const ffmpegName = `ffmpeg-${ffmpegChannel.release}-latest-${platform.ffmpeg}-gpl-shared-${ffmpegChannel.version}.zip`
-      const ffmpegArchive = await download(`${ffmpegRelease}/${ffmpegName}`, path.join(cache, ffmpegName),
-        checksumOf(await text(`${ffmpegRelease}/checksums.sha256`), ffmpegName))
+      const [ffmpegArch, ffmpegSHA] = platform.ffmpeg
+      const ffmpegName = `ffmpeg-${ffmpegVersion}-${ffmpegArch}-gpl-shared-${ffmpegABI}.zip`
+      const ffmpegArchive = await download(`https://github.com/BtbN/FFmpeg-Builds/releases/download/${ffmpegRelease}/${ffmpegName}`,
+        path.join(cache, `${ffmpegRelease}-${ffmpegName}`), ffmpegSHA)
       const ffmpeg = await extract(ffmpegArchive)
       extracted.push(ffmpeg)
       const ffmpegBin = path.dirname(await find(ffmpeg, 'ffmpeg.exe'))
@@ -55,7 +60,7 @@ export async function installPrebuiltTools(target, { bin, licenses, cache }) {
         if (name.endsWith('.dll')) await install(path.join(ffmpegBin, name), path.join(bin, name), windows)
       }
       await cp(await find(ffmpeg, 'LICENSE.txt'), path.join(licenses, 'ffmpeg-LICENSE.txt'))
-      packages.push({ name: 'ffmpeg', version: ffmpegChannel.release, source: ffmpegName, license: 'GPL-3.0-or-later' })
+      packages.push({ name: 'ffmpeg', version: ffmpegVersion, source: ffmpegName, license: 'GPL-3.0-or-later' })
     }
 
     // whisper.cpp: the CLI with the shared libraries and CPU backends beside it.

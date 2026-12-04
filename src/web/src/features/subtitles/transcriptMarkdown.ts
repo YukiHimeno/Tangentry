@@ -66,7 +66,7 @@ export function transcriptMarkdown(track: SubtitleTrack, source: TranscriptSourc
     lines.push(`已翻译 ${ready} / ${track.cues.length} 段；未翻译段落保留原文。`, '')
   }
   if (original) lines.push(`[原内容](<${destination(original)}>)`, '')
-  lines.push(`[在 Tangentry 查看](<${destination(reader)}>)`, '', '## 文稿', '')
+  lines.push(`[在 OmarTangentry 查看](<${destination(reader)}>)`, '', '## 文稿', '')
   for (const [index, cue] of track.cues.entries()) {
     if (!Number.isFinite(cue.start) || !Number.isFinite(cue.end) || cue.start < 0 || cue.end <= cue.start || !cue.text.trim()) {
       throw new Error('字幕时间或文字不完整，请重新读取。')

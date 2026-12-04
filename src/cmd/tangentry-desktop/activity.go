@@ -9,7 +9,7 @@ import (
 )
 
 // jobActivity keeps the computer awake while downloads or transcriptions run,
-// and notifies when one ends while no Tangentry window is in front.
+// and notifies when one ends while no OmarTangentry window is in front.
 //
 // Services report events from their own goroutines. MyGo calls wait for the
 // main thread, which waits for those goroutines while the app closes, so
@@ -45,7 +45,7 @@ func (a *jobActivity) run() {
 		}
 		switch {
 		case len(active) > 0 && release == nil:
-			release = mygo.Power.KeepAwake("Tangentry 正在下载或转录", false)
+			release = mygo.Power.KeepAwake("OmarTangentry 正在下载或转录", false)
 		case len(active) == 0 && release != nil:
 			release()
 			release = nil

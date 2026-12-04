@@ -7,6 +7,7 @@ import type { PlaybackHandle } from '../../shared/media/types'
 import { toWebVTT } from './captions'
 import { useNativePlaybackClock } from './useNativePlaybackClock'
 import { captureVideoFrame } from '../../shared/media/captureFrame'
+import { VideoControls } from './VideoControls'
 import './player.css'
 
 export interface LocalVideoSource { id: string; label: string; url: string }
@@ -96,10 +97,11 @@ export const LocalVideoPlayer = forwardRef<LocalPlayerHandle, {
     {source ? <>
       {sources.length > 1 && <label className="player-source-label">本地文件<Select aria-label="选择本地视频文件" value={source.id} onChange={event => setChosenID(event.target.value)}>{sources.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</Select></label>}
       <div className="player-capture-stage">{overlay}
-      <video key={`${source.id}:${attempt}`} ref={video} className="local-video" aria-label="本地视频播放器" controls playsInline preload="metadata" src={source.url} onLoadedMetadata={() => { setReady(true); callbacks.current.onReady(true); report(); try { callbacks.current.onAudioStreamChange?.((video.current as (HTMLVideoElement & { captureStream?: () => MediaStream }) | null)?.captureStream?.() ?? null) } catch { callbacks.current.onAudioStreamChange?.(null) } }} onTimeUpdate={() => { report(); checkpoint() }} onSeeking={() => { engaged.current = true; report() }} onSeeked={() => { report(); checkpoint(true) }} onPlay={() => { engaged.current = true; callbacks.current.onPlaying?.(true); checkpoint(true) }} onPause={() => { callbacks.current.onPlaying?.(false); checkpoint(true) }} onEnded={() => { callbacks.current.onPlaying?.(false); report(); checkpoint(true); callbacks.current.onEnded?.() }} onError={() => { setReady(false); callbacks.current.onReady(false); callbacks.current.onPosition(null); callbacks.current.onPlaying?.(false); callbacks.current.onAudioStreamChange?.(null); setPlaybackError(playbackFailure) }}>
+      <video key={`${source.id}:${attempt}`} ref={video} className="local-video" aria-label="本地视频播放器" playsInline preload="metadata" src={source.url} onLoadedMetadata={() => { setReady(true); callbacks.current.onReady(true); report(); try { callbacks.current.onAudioStreamChange?.((video.current as (HTMLVideoElement & { captureStream?: () => MediaStream }) | null)?.captureStream?.() ?? null) } catch { callbacks.current.onAudioStreamChange?.(null) } }} onTimeUpdate={() => { report(); checkpoint() }} onSeeking={() => { engaged.current = true; report() }} onSeeked={() => { report(); checkpoint(true) }} onPlay={() => { engaged.current = true; callbacks.current.onPlaying?.(true); checkpoint(true) }} onPause={() => { callbacks.current.onPlaying?.(false); checkpoint(true) }} onEnded={() => { callbacks.current.onPlaying?.(false); report(); checkpoint(true); callbacks.current.onEnded?.() }} onError={() => { setReady(false); callbacks.current.onReady(false); callbacks.current.onPosition(null); callbacks.current.onPlaying?.(false); callbacks.current.onAudioStreamChange?.(null); setPlaybackError(playbackFailure) }}>
         {captionURL && captions && <track key={captionURL} kind="captions" src={captionURL} srcLang={captions.language === 'ai-zh' ? 'zh' : captions.language} label={captions.label} />}
         当前浏览器无法播放此视频，可在下载页取回文件。
       </video>
+      <VideoControls media={video} identity={`${source.id}:${attempt}`} />
       </div>
       {playbackError && <div className="player-error" role="alert"><AlertCircle size={16} /><div><p>{playbackError}</p><Button variant="secondary" className="button button-secondary" onClick={() => setAttempt(value => value + 1)}>重新加载文件</Button></div></div>}
       {seekError && <p className="player-error" role="alert">{seekError}</p>}

@@ -10,7 +10,7 @@ import { settingsSearch } from './settingsSearch'
 import { useSettingsHealth } from './useSettingsHealth'
 
 const legacyRoutes: Record<string, string> = {
-  display: 'appearance', translation: 'ai/text', transcription: 'ai/asr', 'ai/prompts': 'ai/text', storage: 'data/storage', 'data-storage': 'data/storage', backup: 'data/backup', 'data-backup': 'data/backup', about: 'system',
+  display: 'appearance', translation: 'ai/text', transcription: 'ai/asr', 'ai/prompts': 'ai/text', storage: 'data/storage', 'data-storage': 'data/storage', backup: 'data/backup', 'data-backup': 'data/backup',
 }
 
 function routeFromURL(): SettingsRoute {
@@ -53,7 +53,7 @@ export function ToolsPage({ downloads, onCookieChanged, onYouTubeFeed, onDiscove
   }, [])
 
   useEffect(() => {
-    document.title = `${query.trim() ? '搜索结果' : item.label} · 设置 · Tangentry`
+    document.title = `${query.trim() ? '搜索结果' : item.label} · 设置 · OmarTangentry`
     if (!route.target || query.trim()) return
     let done = false
     const focus = () => {

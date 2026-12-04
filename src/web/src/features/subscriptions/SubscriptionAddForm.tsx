@@ -5,11 +5,12 @@ import type { RefObject } from 'react'
 import { request } from '../../shared/api/client'
 
 type ResolvedSource = { type: string; query: string; title: string; url: string }
-type Kind = 'default' | 'arxiv' | 'huggingface'
+type Kind = 'default' | 'wechat' | 'arxiv' | 'huggingface'
 const sourceLabels: Record<string, string> = { bilibili: 'B站 UP 主', youtube: 'YouTube 频道', rss: 'RSS / 播客', arxiv: 'arXiv 分类', huggingface: 'HF 每日论文' }
 const commonArxivCategories = ['cs.AI', 'cs.CL', 'cs.LG', 'cs.CV']
 const kinds: { id: Kind; label: string; hint: string; Icon: typeof Link2 }[] = [
   { id: 'default', label: '链接或 UID', hint: 'B站 · YouTube · RSS / 播客', Icon: Link2 },
+  { id: 'wechat', label: '微信公众号', hint: '使用第三方 RSS / Atom 地址', Icon: Link2 },
   { id: 'arxiv', label: 'arXiv 分类', hint: '按学科分类追踪新论文', Icon: GraduationCap },
   { id: 'huggingface', label: 'HF 每日论文', hint: 'Hugging Face 每日精选', Icon: Sparkles },
 ]
@@ -31,15 +32,15 @@ export function SubscriptionAddForm({ busy, creating, inputRef, onCreate, onCanc
   async function resolve(value: string) {
     const typedValue = kind === 'arxiv' ? `arxiv:${value.trim()}` : kind === 'huggingface' ? `huggingface:${value.trim() || 'today'}` : value.trim()
     cancel(); const token = generation.current; const active = new AbortController(); controller.current = active; setLoading(true); setError('')
-    try { const result = await request<ResolvedSource>('/subscriptions/resolve', { method: 'POST', body: JSON.stringify({ query: typedValue }), signal: active.signal }); if (!active.signal.aborted && token === generation.current) { setResolved(result); if (!editedName.current) setName(result.title) }; return result }
+    try { const result = await request<ResolvedSource>('/subscriptions/resolve', { method: 'POST', body: JSON.stringify({ query: typedValue }), signal: active.signal }); if (kind === 'wechat' && result.type !== 'rss') throw new Error('请输入第三方服务提供的公众号 RSS / Atom 地址。'); if (!active.signal.aborted && token === generation.current) { setResolved(result); if (!editedName.current) setName(result.title) }; return result }
     catch (cause) { if (!active.signal.aborted && token === generation.current) setError(cause instanceof Error ? cause.message : '暂时无法识别这个订阅地址。'); return null }
     finally { if (!active.signal.aborted && token === generation.current) { setLoading(false); controller.current = null } }
   }
   function changeQuery(value: string) { cancel(); setQuery(value); setResolved(null); setError(''); if (!editedName.current) setName(''); if (value.trim()) timer.current = window.setTimeout(() => { void resolve(value) }, 650) }
   function changeKind(next: Kind) { if (next === kind) return; cancel(); setKind(next); setQuery(''); setResolved(null); setError(''); if (!editedName.current) setName('') }
   async function submit() { if (busy || loading || submitting.current || kind !== 'huggingface' && !query.trim()) return; submitting.current = true; try { const source = resolved ?? await resolve(query); if (!source) return; if (await onCreate(source.query, editedName.current ? name.trim() || source.title : source.title, source.type)) { cancel(); setQuery(''); setName(''); setResolved(null); setError(''); editedName.current = false; setKind('default') } } finally { submitting.current = false } }
-  const placeholder = kind === 'arxiv' ? '例如 cs.AI 或 cs.AI+cs.CL' : kind === 'huggingface' ? '日期 YYYY-MM-DD，留空为今天' : '粘贴订阅链接、频道地址或 UP 主 UID'
-  const hint = kind === 'arxiv' ? '多个分类用 + 连接。' : kind === 'huggingface' ? '会按日期获取当天的精选论文。' : '支持 B站 UP 主主页或 UID、YouTube 频道地址、RSS / Atom / 播客订阅地址。'
+  const placeholder = kind === 'arxiv' ? '例如 cs.AI 或 cs.AI+cs.CL' : kind === 'huggingface' ? '日期 YYYY-MM-DD，留空为今天' : kind === 'wechat' ? '粘贴公众号的 RSS / Atom 订阅地址' : '粘贴订阅链接、频道地址或 UP 主 UID'
+  const hint = kind === 'arxiv' ? '多个分类用 + 连接。' : kind === 'huggingface' ? '会按日期获取当天的精选论文。' : kind === 'wechat' ? '需先从第三方服务获取该公众号的 RSS / Atom 地址，单篇文章链接无法订阅。更新时效、覆盖范围和正文取决于服务；成功更新后会出现在发现页的我的订阅及推荐流中。' : '支持 B站 UP 主主页或 UID、YouTube 频道地址、RSS / Atom / 播客订阅地址。'
   const shownError = error || actionError
 
   return <section className="subscription-add-form" data-layout={layout} aria-label="添加订阅来源">
@@ -52,7 +53,7 @@ export function SubscriptionAddForm({ busy, creating, inputRef, onCreate, onCanc
       </div>
       {kind === 'arxiv' && <div className="subscription-add-quick" role="group" aria-label="常用 arXiv 分类">{commonArxivCategories.map(value => <Button key={value} variant="quiet" type="button" aria-pressed={query === value} disabled={creating} onClick={() => changeQuery(value)}>{value}</Button>)}</div>}
       <div className="add-input-wrapper"><Link2 size={16} aria-hidden="true"/><Input id="subscription-query" ref={inputRef} aria-label="订阅地址" aria-describedby={`subscription-add-hint-${layout}`} placeholder={placeholder} value={query} maxLength={2048} required={kind !== 'huggingface'} disabled={creating} autoComplete="off" spellCheck={false} onChange={event => changeQuery(event.target.value)}/>{loading && <Button variant="quiet" iconOnly type="button" className="icon-button" aria-label="取消识别订阅" title="取消识别" onClick={cancel}><X size={16} aria-hidden="true"/></Button>}</div>
-      <p className="add-hint" id={`subscription-add-hint-${layout}`}>{hint}</p>
+      <p className="add-hint" id={`subscription-add-hint-${layout}`}>{hint}{kind === 'wechat' && <> 可查看 <a href="https://wechat2rss.xlab.app/list/" target="_blank" rel="noreferrer">Wechat2RSS 覆盖列表</a>，或使用自行部署的服务；服务可能收费、失效或需要登录。</>}</p>
       <div className="add-resolution" aria-live="polite">
         {loading && <p className="add-resolving"><LoaderCircle size={14} className="spin" aria-hidden="true"/>正在识别来源…</p>}
         {resolved && !loading && <div className="add-source-confirm" role="status"><Check size={14} aria-hidden="true"/><span>{sourceLabels[resolved.type] ?? resolved.type}</span><strong>{resolved.title}</strong></div>}

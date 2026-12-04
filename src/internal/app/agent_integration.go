@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 
 	"tangentry/internal/agent"
 	"tangentry/internal/agent/gateway"
@@ -33,6 +34,11 @@ func (a *Application) agentIntegrationStatus(ctx context.Context) (agent.Integra
 	defer a.mu.Unlock()
 	settings := a.agentIntegrationSettingsLocked()
 	status := agent.IntegrationStatus{Enabled: settings.Enabled, ProtocolVersion: gateway.ProtocolVersion, Scopes: append([]string(nil), settings.Scopes...)}
+	if bridge := os.Getenv("TANGENTRY_MCP_PATH"); filepath.IsAbs(bridge) {
+		if info, err := os.Stat(bridge); err == nil && info.Mode().IsRegular() {
+			status.BridgePath = bridge
+		}
+	}
 	if a.agentGateway != nil {
 		connection := a.agentGateway.Connection()
 		status.Running = true
@@ -152,6 +158,10 @@ func defaultAgentScopes() []string {
 }
 
 func (a *Application) startConfiguredAgentGateway() error {
+	// An existing enabled setting must not prevent Windows from opening the app.
+	if runtime.GOOS == "windows" {
+		return nil
+	}
 	a.agentMu.Lock()
 	defer a.agentMu.Unlock()
 	a.mu.Lock()

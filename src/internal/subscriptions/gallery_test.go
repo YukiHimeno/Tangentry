@@ -6,9 +6,52 @@ import (
 	"tangentry/internal/adapters/feeds"
 	"tangentry/internal/adapters/sqlite"
 	"tangentry/internal/content"
+	"tangentry/internal/discovery"
 	"tangentry/internal/subscriptions"
 	"testing"
 )
+
+func TestWechatRSSRefreshFeedsDiscovery(t *testing.T) {
+	ctx := context.Background()
+	store, err := sqlite.Open(filepath.Join(t.TempDir(), "wechat.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	const address = "https://example.com/wechat.xml"
+	body := `<rss version="2.0"><channel><title>公众号</title><link>https://example.com</link><description>updates</description><item><title>微信文章</title><link>https://mp.weixin.qq.com/s/article</link><guid>article-1</guid><description>摘要</description></item><item><title>其他文章</title><link>https://example.com/other</link><guid>other</guid></item></channel></rss>`
+	service := subscriptions.NewService(store, nil, subscriptions.WithConditionalFeeds(func(_ context.Context, raw string, _ subscriptions.Validators) (subscriptions.ConditionalResult, error) {
+		feed, err := feeds.Parse([]byte(body), raw)
+		return subscriptions.ConditionalResult{Snapshot: subscriptions.Snapshot{Items: feed.Items, Title: feed.SourceTitle, Total: feed.Total}}, err
+	}))
+	defer service.Close()
+	source, _, err := service.Create(ctx, subscriptions.Input{Type: "rss", Query: address})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.Update(ctx, source.ID); err != nil {
+		t.Fatal(err)
+	}
+	batch := discovery.NewBatchService(nil, service.Gallery, nil)
+	for _, request := range []discovery.BatchRequest{{Source: "wechat"}, {}} {
+		result, err := batch.Create(ctx, request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := false
+		for _, entry := range result.Items {
+			if entry.Item.Title == "微信文章" {
+				found = true
+			}
+			if request.Source == "wechat" && entry.Item.Title != "微信文章" {
+				t.Fatalf("unexpected item: %+v", entry)
+			}
+		}
+		if !found {
+			t.Fatalf("missing WeChat article for source %q: %+v", request.Source, result)
+		}
+	}
+}
 
 func TestGalleryUsesMixedSnapshotsWithoutFetchingOrCollecting(t *testing.T) {
 	store, err := sqlite.Open(filepath.Join(t.TempDir(), "gallery.db"))

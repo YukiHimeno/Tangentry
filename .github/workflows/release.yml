@@ -127,14 +127,14 @@ jobs:
           # Keep runtime files together with their application. Uploading
           # build/** directly creates duplicate release assets for every
           # platform's DLL, dylib, manifest, and license files.
-          cp "build/darwin-arm64/Tangentry ${version} arm64.dmg" \
-            "release-assets/Tangentry-${version}-macos-arm64.dmg"
+          cp "build/darwin-arm64/OmarTangentry ${version} arm64.dmg" \
+            "release-assets/OmarTangentry-${version}-macos-arm64.dmg"
           for target in windows-amd64 windows-arm64; do
             # MyGo puts the updater's tarball, deltas, and manifest beside the
             # runnable files. Keep those as top-level updater assets, but do
             # not put them inside the ZIP users extract and run.
             staging="$(mktemp -d)"
-            for path in Tangentry.exe icon.png licenses runtime; do
+            for path in OmarTangentry.exe icon.png licenses runtime; do
               test -e "build/${target}/${path}" || {
                 echo "Missing Windows package entry: build/${target}/${path}" >&2
                 exit 1
@@ -143,7 +143,7 @@ jobs:
             done
             (
               cd "${staging}"
-              zip -qr "${GITHUB_WORKSPACE}/release-assets/Tangentry-${version}-${target}.zip" .
+              zip -qr "${GITHUB_WORKSPACE}/release-assets/OmarTangentry-${version}-${target}.zip" .
             )
           done
           for target in linux-amd64 linux-arm64; do
@@ -159,11 +159,11 @@ jobs:
           \) -exec cp {} release-assets/ \;
 
           # Release page contains only intentional top-level artifacts.
-          test -s "release-assets/Tangentry-${version}-macos-arm64.dmg"
+          test -s "release-assets/OmarTangentry-${version}-macos-arm64.dmg"
           for target in windows-amd64 windows-arm64; do
-            archive="release-assets/Tangentry-${version}-${target}.zip"
+            archive="release-assets/OmarTangentry-${version}-${target}.zip"
             test -s "$archive"
-            unzip -Z1 "$archive" | grep -Fx 'Tangentry.exe' >/dev/null
+            unzip -Z1 "$archive" | grep -Fx 'OmarTangentry.exe' >/dev/null
             if unzip -Z1 "$archive" | grep -E '(^|/)(update-[^/]+\.json|[^/]+\.delta|[^/]+\.tar\.gz)$' >/dev/null; then
               echo "Windows install archive contains updater-only files: ${target}" >&2
               exit 1

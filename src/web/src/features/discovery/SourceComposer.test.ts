@@ -3,6 +3,8 @@ import { detectSource } from './SourceComposer'
 
 describe('detectSource', () => {
   test('recognizes supported pasted links and identifiers', () => {
+    expect(detectSource('https://mp.weixin.qq.com/s/example')).toBe('wechat')
+    expect(detectSource('https://mp.weixin.qq.com.evil.example/s/example')).toBeNull()
     expect(detectSource('https://www.youtube.com/watch?v=abc')).toBe('youtube')
     expect(detectSource('BV1xx411c7mD')).toBe('bilibili')
     expect(detectSource('https://example.com/feed.xml')).toBe('rss')

@@ -17,7 +17,41 @@ import (
 	"golang.org/x/net/html"
 	"golang.org/x/text/encoding/simplifiedchinese"
 	"tangentry/internal/articles"
+	"tangentry/internal/discovery"
 )
+
+func TestWechatArticleImport(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		if r.URL.Path == "/s/blocked" {
+			io.WriteString(w, `<html><body>访问过于频繁，请验证</body></html>`)
+			return
+		}
+		if r.URL.Path == "/s/images" {
+			io.WriteString(w, `<html><head><meta property="og:title" content="图片文章"></head><body><div id="js_content"><img data-src="https://mmbiz.qpic.cn/one"><img data-src="https://mmbiz.qpic.cn/two"></div></body></html>`)
+			return
+		}
+		io.WriteString(w, `<html><head><meta property="og:title" content="测试文章"></head><body><a id="js_name">公众号</a><div id="js_content"><section><p>正文内容</p><img data-src="https://mmbiz.qpic.cn/image" src="data:image/gif;base64,AA"><script>隐藏内容</script></section></div></body></html>`)
+	}))
+	defer server.Close()
+	extractor := &Extractor{HTTP: articleTestClient(server)}
+	doc, err := extractor.FetchWechat(context.Background(), "https://mp.weixin.qq.com/s/valid")
+	if err != nil || doc.Title != "测试文章" || doc.Byline != "公众号" || doc.Text != "正文内容" || len(doc.Blocks) != 2 || doc.Blocks[1].URL != "https://mmbiz.qpic.cn/image" {
+		t.Fatalf("doc=%+v err=%v", doc, err)
+	}
+	images, err := extractor.FetchWechat(context.Background(), "https://mp.weixin.qq.com/s/images")
+	if err != nil || len(images.Blocks) != 2 || images.Blocks[0].Kind != "image" || images.Blocks[1].Kind != "image" || images.Text != "" {
+		t.Fatalf("image-only article: %+v, %v", images, err)
+	}
+	for _, raw := range []string{"http://127.0.0.1/s/x", "https://mp.weixin.qq.com.evil.example/s/x", "https://mp.weixin.qq.com/other"} {
+		if _, err := extractor.FetchWechat(context.Background(), raw); !errors.Is(err, discovery.ErrInvalidQuery) {
+			t.Fatalf("%s: %v", raw, err)
+		}
+	}
+	if _, err := extractor.FetchWechat(context.Background(), "https://mp.weixin.qq.com/s/blocked"); !errors.Is(err, articles.ErrUnavailable) {
+		t.Fatal(err)
+	}
+}
 
 func articleHTML() string {
 	return `<html><head><title>阅读与批注</title></head><body><nav>无关导航</nav><article><h1>阅读与批注</h1><p>` + strings.Repeat("正文😀的第一段，可以记录自己的想法。", 45) + `</p><h2>走进正文</h2><p>第二段的 <strong>加粗文字</strong> 与 <a href="javascript:alert(1)">链接文字</a>。<img src="http://127.0.0.1/secret" onerror="alert(1)"></p><blockquote><p>引用中的想法。</p></blockquote><ul><li>第一个要点</li><li>第二个要点</li></ul><pre>one

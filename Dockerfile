@@ -57,10 +57,10 @@ COPY --from=ytdlp /usr/local/bin/yt-dlp /usr/local/bin/yt-dlp
 COPY --from=server /out/tangentry-server /usr/local/bin/tangentry-server
 ENV TANGENTRY_ADDR=:7380 \
     TANGENTRY_DATA=/data
-LABEL org.opencontainers.image.title="Tangentry" \
+LABEL org.opencontainers.image.title="OmarTangentry" \
       org.opencontainers.image.description="Local-first multi-platform content reader" \
       org.opencontainers.image.version="$VERSION" \
-      org.opencontainers.image.source="https://github.com/mu-zi-lee/Tangentry"
+      org.opencontainers.image.source="https://github.com/YukiHimeno/Tangentry"
 USER tangentry
 VOLUME /data
 EXPOSE 7380

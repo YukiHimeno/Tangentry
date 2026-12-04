@@ -111,6 +111,7 @@ type DiscoveryDependencies struct {
 	DiscoveryFeedback       DiscoveryFeedbackService
 	DiscoveryTopics         DiscoveryTopicService
 	Imports                 func(context.Context, string, string) (discovery.Feed, error)
+	WechatSearch            func(context.Context, string) (discovery.Feed, error)
 	LinuxdoPosts            func(context.Context, string, []int64) (content.Discussion, error)
 	XiaohongshuDetail       func(context.Context, string) (content.Item, bool, error)
 	XiaohongshuRefresh      func(context.Context, string, string) (content.Item, error)

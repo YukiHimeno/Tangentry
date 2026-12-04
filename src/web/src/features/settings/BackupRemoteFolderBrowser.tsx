@@ -92,8 +92,8 @@ export function BackupRemoteFolderBrowser({ target, onSelect, onClose }: Props) 
     </div>
     <form className="backup-folder-create" onSubmit={event => { event.preventDefault(); void createFolder() }}>
       <label htmlFor="backup-folder-name"><FolderPlus size={16}/>新建文件夹</label>
-      {state.path === '' && <p className="backup-folder-hint">根目录建议新建 Tangentry，系统不会自动创建。</p>}
-      <div><Input id="backup-folder-name" value={state.folderName} maxLength={120} placeholder={state.path === '' ? 'Tangentry' : '文件夹名称'} disabled={state.createStatus === 'creating'} onChange={event => setState(current => backupFolderBrowserTransition(current, { type: 'create-name-changed', name: event.target.value }))}/><Button variant="secondary" type="submit" className="button button-secondary" disabled={!state.folderName.trim() || state.createStatus === 'creating'}>{state.createStatus === 'creating' ? '创建中…' : '创建'}</Button></div>
+      {state.path === '' && <p className="backup-folder-hint">根目录建议新建 OmarTangentry，系统不会自动创建。</p>}
+      <div><Input id="backup-folder-name" value={state.folderName} maxLength={120} placeholder={state.path === '' ? 'OmarTangentry' : '文件夹名称'} disabled={state.createStatus === 'creating'} onChange={event => setState(current => backupFolderBrowserTransition(current, { type: 'create-name-changed', name: event.target.value }))}/><Button variant="secondary" type="submit" className="button button-secondary" disabled={!state.folderName.trim() || state.createStatus === 'creating'}>{state.createStatus === 'creating' ? '创建中…' : '创建'}</Button></div>
       {state.createStatus === 'created' && <p className="backup-folder-success" role="status"><Check size={14}/>文件夹已创建。</p>}
       {state.createStatus === 'exists' && <p className="backup-folder-state" role="status">该文件夹已存在，可以直接进入或选择。</p>}
       {state.createStatus === 'error' && <p className="backup-folder-error" role="alert">{state.createError}</p>}

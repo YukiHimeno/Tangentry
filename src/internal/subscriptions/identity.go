@@ -71,7 +71,7 @@ func rssAddress(raw string) (string, error) {
 	host := strings.ToLower(parsed.Hostname())
 	domain := func(value string) bool { return host == value || strings.HasSuffix(host, "."+value) }
 	// RSSHub routes and access keys may mention a platform without being its webpage.
-	if domain("bilibili.com") || domain("youtube.com") && parsed.Path == "/watch" || domain("youtu.be") || domain("xiaoyuzhoufm.com") && strings.HasPrefix(parsed.Path, "/episode/") {
+	if host == "mp.weixin.qq.com" || domain("bilibili.com") || domain("youtube.com") && parsed.Path == "/watch" || domain("youtu.be") || domain("xiaoyuzhoufm.com") && strings.HasPrefix(parsed.Path, "/episode/") {
 		return "", ErrInvalid
 	}
 	return address, nil

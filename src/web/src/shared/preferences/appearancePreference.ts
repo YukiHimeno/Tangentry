@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useSyncExternalStore } from 'react'
 import { getInterfacePreference, setInterfacePreference, type InterfacePreferenceKey } from './interfacePreferences'
 
-type AppearanceKey = Extract<InterfacePreferenceKey, 'card_appearance' | 'font_settings'>
+type AppearanceKey = Extract<InterfacePreferenceKey, 'card_appearance' | 'font_settings' | 'theme_style'>
 
 export function createAppearancePreference<T extends object>(options: {
   key: AppearanceKey

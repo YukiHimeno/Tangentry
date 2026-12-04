@@ -51,6 +51,13 @@ func ConfigureRuntime(resources, dataDir string) error {
 		"TANGENTRY_WHISPER_MODELS_DIR": filepath.Join(dataDir, "models"),
 		"TANGENTRY_TOOLS_DIR":          filepath.Join(dataDir, "tools"),
 	}
+	// Older bundles may not include the MCP bridge. Do not advertise a stale path.
+	os.Unsetenv("TANGENTRY_MCP_PATH")
+	if runtime.GOOS != "windows" {
+		if info, err := os.Stat(toolPath(runtimeDir, "tangentry-mcp")); err == nil && info.Mode().IsRegular() {
+			defaults["TANGENTRY_MCP_PATH"] = toolPath(link, "tangentry-mcp")
+		}
+	}
 	if _, err := os.Stat(toolPath(runtimeDir, "whisper-server")); err == nil {
 		defaults["TANGENTRY_WHISPER_SERVER_PATH"] = toolPath(link, "whisper-server")
 	} else {

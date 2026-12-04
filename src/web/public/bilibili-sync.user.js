@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         Tangentry Bilibili playback sync
+// @name         OmarTangentry Bilibili playback sync
 // @namespace    tangentry.local
 // @version      1.1.1
-// @description  Share the official player's real media clock with your local Tangentry reader.
+// @description  Share the official player's real media clock with your local OmarTangentry reader.
 // @match        https://player.bilibili.com/player.html*
 // @grant        none
 // @run-at       document-idle

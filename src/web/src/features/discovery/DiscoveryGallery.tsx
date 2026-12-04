@@ -1,7 +1,7 @@
 import { Button, Dialog, Input } from '../../components/ui'
 import { AlertCircle, ArrowLeft, Edit3, LoaderCircle, LogIn, Plus, RefreshCw, SlidersHorizontal, Trash2, TvMinimal, X } from 'lucide-react'
 import { memo, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import type { ContentItem, DiscoveryBatchItem, DiscoveryTopicRule } from '../../shared/api/types'
+import type { ContentItem, DiscoveryBatchItem, DiscoveryTopicRule, Feed } from '../../shared/api/types'
 import { ModernGalleryCard } from '../../shared/ui/ModernGalleryCard'
 import { CardCollection } from '../../shared/ui/CardCollection'
 import { ViewportCard, ViewportCards } from '../../shared/ui/ViewportCards'
@@ -19,7 +19,90 @@ import { feedbackMessage, type DiscoveryFeedbackTarget, type DiscoveryFeedbackTy
 import { PaperCard } from '../documents/PaperCard'
 import { canPollPlatformVerification } from './discoveryVerification'
 
-const labels: Record<GallerySource | 'huggingface', string> = { subscriptions: '我的订阅', bilibili: 'B站推荐', youtube: 'YouTube 推荐', xiaohongshu: '小红书推荐', linuxdo: 'Linux.do 话题', xiaoyuzhou: '小宇宙发现', douyin: '抖音推荐', huggingface: 'HF 每日论文' }
+const labels: Record<GallerySource | 'wechat', string> = { wechat: '公众号', subscriptions: '我的订阅', bilibili: 'B站推荐', youtube: 'YouTube 推荐', xiaohongshu: '小红书推荐', linuxdo: 'Linux.do 话题', xiaoyuzhou: '小宇宙发现', douyin: '抖音推荐', huggingface: 'HF 每日论文' }
+
+const keywordStopWords = new Set('的 了 是 在 和 与 及 有 为 从 这 那 一个 一些 什么 怎么 如何 为什么 可以 我们 你们 他们 自己 今天 最新 推荐 分享 发现 视频 内容 文章 这个 这些 你 我 他 她 它 the and for with from this that are was how what why your you new about into its has have will not but all out our 一下 真的 没有 不是 还是 已经 可能 进行 以及 使用 通过 关于 时候'.split(' '))
+
+type TitlePart = { text: string; index: number }
+const isHan = (word: string) => /^\p{Script=Han}+$/u.test(word)
+const usefulKeyword = (word: string) => word.length >= 2 && word.length <= 24 && !keywordStopWords.has(word) && /\p{L}/u.test(word)
+
+function titleParts(title: string): TitlePart[] {
+  const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('zh', { granularity: 'word' }) : null
+  if (segmenter) {
+    return Array.from(segmenter.segment(title)).filter(part => part.isWordLike && usefulKeyword(part.segment)).map(part => ({ text: part.segment, index: part.index }))
+  }
+  return [...title.matchAll(/[\p{Script=Han}]{2,8}|[a-zA-Z][a-zA-Z0-9+#.-]{1,24}/gu)].filter(match => usefulKeyword(match[0])).map(match => ({ text: match[0], index: match.index ?? 0 }))
+}
+
+/** Words and adjacent Han phrases such as 人工 + 智能 -> 人工智能. */
+function titleWords(title: string): string[] {
+  const parts = titleParts(title)
+  const words = new Set(parts.map(part => part.text))
+  for (let index = 1; index < parts.length; index++) {
+    const previous = parts[index - 1], current = parts[index]
+    const phrase = previous.text + current.text
+    if (isHan(previous.text) && isHan(current.text) && current.index === previous.index + previous.text.length && phrase.length <= 12) words.add(phrase)
+  }
+  return [...words]
+}
+
+/** Rank words repeated in different recommendation titles, not external popularity. */
+export function discoveryWechatKeywords(entries: readonly DiscoveryBatchItem[], hidden: ReadonlySet<string> = new Set()): string[] {
+  const counts = new Map<string, number>()
+  const seen = new Set<string>()
+  for (const { item, source } of entries) {
+    if (source === 'subscriptions' || hidden.has(item.id) || seen.has(item.id)) continue
+    seen.add(item.id)
+    for (const word of titleWords(item.title?.toLocaleLowerCase() ?? '')) counts.set(word, (counts.get(word) ?? 0) + 1)
+  }
+  const ranked = [...counts].filter(([, count]) => count >= 2).sort((a, b) => b[1] - a[1] || (isHan(a[0]) && isHan(b[0]) ? b[0].length - a[0].length : 0) || a[0].localeCompare(b[0], 'zh'))
+  const selected: string[] = []
+  for (const [word] of ranked) {
+    if (selected.some(chosen => chosen.includes(word) || word.includes(chosen))) continue
+    selected.push(word)
+    if (selected.length >= 10) break
+  }
+  return selected
+}
+
+/**
+ * Recent hot words for the WeChat stream. Repeated cross-platform words win;
+ * when the batch is too small, fall back to the newest distinct title words so
+ * the stream still comes from recent recommendations rather than a fixed list.
+ */
+export function discoveryWechatHotKeywords(entries: readonly DiscoveryBatchItem[], hidden: ReadonlySet<string> = new Set()): string[] {
+  const repeated = discoveryWechatKeywords(entries, hidden)
+  if (repeated.length) return repeated
+  const fallback: string[] = []
+  const seen = new Set<string>()
+  for (const { item, source } of entries) {
+    if (source === 'subscriptions' || hidden.has(item.id) || seen.has(item.id)) continue
+    seen.add(item.id)
+    const words = titleWords(item.title?.toLocaleLowerCase() ?? '').sort((a, b) => isHan(a) && isHan(b) ? b.length - a.length : 0)
+    for (const word of words) {
+      if (!fallback.includes(word)) fallback.push(word)
+      if (fallback.length >= 4) return fallback
+    }
+  }
+  return fallback
+}
+
+export function discoverySourceOption(platform: string): string {
+  return platform === 'all' || platform === 'wechat' ? '' : platform
+}
+
+export function wechatSearchPath(mode: 'direct' | 'rsshub', query: string, instance: string): string {
+  const keyword = query.trim()
+  if (!keyword) throw new Error('请输入搜索关键词。')
+  if (mode === 'direct') return `/discovery/wechat/search?q=${encodeURIComponent(keyword)}`
+  let url: URL
+  try { url = new URL(instance.trim()) } catch { throw new Error('请输入有效的 RSSHub 实例地址。') }
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error('请输入有效的 RSSHub 实例地址。')
+  url.pathname = `${url.pathname.replace(/\/+$/, '')}/wechat/sogou/${encodeURIComponent(keyword)}`
+  url.hash = ''
+  return `/discovery/rss?q=${encodeURIComponent(url.toString())}&page=1`
+}
 
 const DiscoveryCard = memo(function DiscoveryCard({ entry, saved, pending, onRead, onSave, onCreator, onDownload, onFeedback }: {
   entry: DiscoveryBatchItem
@@ -116,15 +199,107 @@ export function DiscoveryGallery({ active, query, onClearQuery, onQueryChange, n
   const [feedbackHidden, setFeedbackHidden] = useState(() => new Set<string>())
   const [undoFeedback, setUndoFeedback] = useState<{ id: string; itemID: string; message: string } | null>(null)
   const [feedbackError, setFeedbackError] = useState('')
-  const sourceOptions = gallerySources.filter(source => source === 'subscriptions' || gallery.enabled?.[source] !== false)
+  const [wechatSearchMode, setWechatSearchMode] = useState<'direct' | 'rsshub'>('direct')
+  const [wechatInstance, setWechatInstance] = useState('')
+  const [wechatQuery, setWechatQuery] = useState('')
+  const [wechatManualOpen, setWechatManualOpen] = useState(false)
+  const [wechatResults, setWechatResults] = useState<ContentItem[] | null>(null)
+  const [wechatSearchedQuery, setWechatSearchedQuery] = useState('')
+  const [wechatError, setWechatError] = useState('')
+  const [wechatLoading, setWechatLoading] = useState(false)
+  const [wechatHot, setWechatHot] = useState<{ loading: boolean; settled: boolean; keywords: string[]; entries: DiscoveryBatchItem[]; errors: string[] }>({ loading: false, settled: false, keywords: [], entries: [], errors: [] })
+  const [wechatHotToken, setWechatHotToken] = useState(0)
+  const wechatHotCache = useRef(new Map<string, { entries: DiscoveryBatchItem[]; errors: string[] }>())
+  const wechatHotForce = useRef(false)
+  async function searchWechat(event: FormEvent) {
+    event.preventDefault()
+    if (wechatLoading) return
+    setWechatError(''); setWechatResults(null)
+    try {
+      const keyword = wechatQuery.trim()
+      const path = wechatSearchPath(wechatSearchMode, keyword, wechatInstance)
+      setWechatLoading(true)
+      const feed = await request<Feed>(path)
+      setWechatSearchedQuery(keyword); setWechatResults(feed.items)
+    } catch (cause) { setWechatError(cause instanceof Error ? cause.message : '公众号搜索失败。') }
+    finally { setWechatLoading(false) }
+  }
+  const sourceOptions: (GallerySource | 'wechat')[] = ['wechat', ...gallerySources.filter(source => source === 'subscriptions' || gallery.enabled?.[source] !== false)]
   const sourceStatus = batchState.batch?.sourceStatus ?? {}
-  const selectedEntries = useMemo(() => (batchState.batch?.items ?? []).filter(entry => platform === 'all' || entry.source === platform), [batchState.batch?.items, platform])
+  const wechatKeywords = useMemo(() => discoveryWechatKeywords(batchState.batch?.items ?? [], feedbackHidden), [batchState.batch?.items, feedbackHidden])
+  const wechatHotKeywords = useMemo(() => wechatKeywords.slice(0, 3), [wechatKeywords])
+  const wechatHotKey = wechatHotKeywords.join('\u0000')
+  useEffect(() => {
+    if (!active || platform !== 'wechat') {
+      setWechatHot(current => current.loading ? { ...current, loading: false, settled: true } : current)
+      return
+    }
+    if (!wechatHotKeywords.length) {
+      setWechatHot({ loading: false, settled: true, keywords: [], entries: [], errors: [] })
+      return
+    }
+    const cached = wechatHotCache.current.get(wechatHotKey)
+    if (cached && !wechatHotForce.current) {
+      setWechatHot({ loading: false, settled: true, keywords: wechatHotKeywords, ...cached })
+      return
+    }
+    wechatHotForce.current = false
+    const controller = new AbortController()
+    setWechatHot({ loading: true, settled: false, keywords: wechatHotKeywords, entries: [], errors: [] })
+    void (async () => {
+      const results = await Promise.all(wechatHotKeywords.map(async keyword => {
+        try {
+          const feed = await request<Feed>(wechatSearchPath('direct', keyword, ''), { signal: controller.signal })
+          return { keyword, items: feed.items, error: '' }
+        } catch (cause) {
+          return { keyword, items: [] as ContentItem[], error: `${keyword}：${cause instanceof Error ? cause.message : '搜索失败'}` }
+        }
+      }))
+      if (controller.signal.aborted) return
+      const entries: DiscoveryBatchItem[] = []
+      const errors: string[] = []
+      const seen = new Set<string>()
+      for (const result of results) {
+        if (result.error) errors.push(result.error)
+        for (const item of result.items) {
+          if (seen.has(item.id)) continue
+          seen.add(item.id)
+          entries.push({ item, source: 'wechat', reason: `近期热词「${result.keyword}」`, carriedOver: false })
+        }
+      }
+      const result = { entries, errors }
+      if (wechatHotCache.current.size >= 8) {
+        const oldest = wechatHotCache.current.keys().next().value
+        if (oldest) wechatHotCache.current.delete(oldest)
+      }
+      wechatHotCache.current.set(wechatHotKey, result)
+      setWechatHot({ loading: false, settled: true, keywords: wechatHotKeywords, ...result })
+    })()
+    return () => controller.abort()
+  }, [active, platform, wechatHotKey, wechatHotToken])
+  function refreshWechatHot() {
+    if (!wechatHotKey) return
+    wechatHotCache.current.delete(wechatHotKey)
+    wechatHotForce.current = true
+    setWechatHotToken(value => value + 1)
+  }
+  const selectedEntries = useMemo(() => {
+    const base = (batchState.batch?.items ?? []).filter(entry => {
+      if (platform === 'all' || entry.source === platform) return true
+      if (platform !== 'wechat' || entry.source !== 'subscriptions') return false
+      try { return new URL(entry.item.url).hostname.toLowerCase() === 'mp.weixin.qq.com' } catch { return false }
+    })
+    if (platform !== 'wechat' || !wechatHot.entries.length) return base
+    const seenIDs = new Set(base.map(entry => entry.item.id))
+    const seenURLs = new Set(base.map(entry => entry.item.url).filter(Boolean))
+    return [...wechatHot.entries.filter(entry => !seenIDs.has(entry.item.id) && !(entry.item.url && seenURLs.has(entry.item.url))), ...base]
+  }, [batchState.batch?.items, platform, wechatHot.entries])
   const search = query.trim().toLocaleLowerCase()
   // Discovery is intentionally one mixed stream. Media type is metadata on a
   // card, not a second navigation system competing with sources and topics.
   const items = useMemo(() => selectedEntries.filter(({ item, reason }) => !feedbackHidden.has(item.id) && (!search || `${item.title} ${item.author} ${item.description} ${item.previewText || ''} ${item.platform} ${reason}`.toLocaleLowerCase().includes(search))), [selectedEntries, feedbackHidden, search])
   useRecommendationExposure(active, sentinel)
-  const loading = batchState.loading
+  const loading = batchState.loading || (platform === 'wechat' && wechatHot.loading)
   const errorCount = Object.values(sourceStatus).filter(status => status.status !== 'ok' && status.status !== 'disabled' && status.status !== 'loading').length
   const loadingCount = Object.values(sourceStatus).filter(status => status.status === 'loading').length
   const syncURL = (next: Partial<{ platform: string; topic: string; query: string }>) => {
@@ -135,7 +310,7 @@ export function DiscoveryGallery({ active, query, onClearQuery, onQueryChange, n
     if (values.query.trim()) params.set('q', values.query.trim())
     onRouteChange?.(`/${params.toString() ? `?${params}` : ''}`)
   }
-  const setPlatform = (value: string) => { setPlatformState(value); updateDiscoveryFilterState({ platform: value }); batchState.setOptions({ source: value === 'all' ? '' : value }); syncURL({ platform: value }) }
+  const setPlatform = (value: string) => { setPlatformState(value); updateDiscoveryFilterState({ platform: value }); batchState.setOptions({ source: discoverySourceOption(value) }); syncURL({ platform: value }) }
   const setTopic = (value: string) => { setTopicState(value); updateDiscoveryFilterState({ topic: value }); batchState.setOptions({ topic: value }); syncURL({ topic: value }) }
   useEffect(() => {
     const sync = () => {
@@ -145,7 +320,7 @@ export function DiscoveryGallery({ active, query, onClearQuery, onQueryChange, n
       // Ignore the legacy media-type filter. Existing bookmarks still open the
       // same mixed feed instead of silently hiding most of the content.
       setPlatformState(nextPlatform); setTopicState(nextTopic); onQueryChange?.(params.get('q') ?? ''); updateDiscoveryFilterState({ kind: 'all', platform: nextPlatform, topic: nextTopic })
-      const source = nextPlatform === 'all' ? '' : nextPlatform
+      const source = discoverySourceOption(nextPlatform)
       if (batchState.options.topic !== nextTopic || batchState.options.source !== source) batchState.setOptions({ topic: nextTopic, source })
     }
     sync(); window.addEventListener('popstate', sync); return () => window.removeEventListener('popstate', sync)
@@ -153,7 +328,7 @@ export function DiscoveryGallery({ active, query, onClearQuery, onQueryChange, n
 
   useDiscoveryPagination(sentinel, {
     active, session: batchState.batch?.batchId, hasMore: batchState.hasMore,
-    loading, error: batchState.error, nextBatch: batchState.nextBatch,
+    loading: batchState.loading, error: batchState.error, nextBatch: batchState.nextBatch,
   })
 
   useEffect(() => () => {
@@ -255,8 +430,34 @@ export function DiscoveryGallery({ active, query, onClearQuery, onQueryChange, n
     {feedbackError && <p className="inline-feedback" role="alert">{feedbackError}</p>}
     {notice && <p className="inline-feedback collection-save-feedback" role={noticeError ? 'alert' : 'status'}>{notice}</p>}
     {savingUnavailable && <p className="field-hint" role="status">资料库暂不可用，收藏操作等待重新连接。</p>}
+    {platform === 'wechat' && <section className="discovery-feed-search" aria-label="公众号热词推荐与搜索">
+      <div className="discovery-wechat-keywords">
+        <div className="discovery-wechat-keywords-heading">
+          <strong>近期关键热词</strong>
+          <Button variant="quiet" type="button" className="text-button" onClick={refreshWechatHot} disabled={wechatHot.loading || !wechatHotKeywords.length}>{wechatHot.loading ? <LoaderCircle size={14} className="spin" /> : <RefreshCw size={14} />}{wechatHot.loading ? '搜索中' : '重新搜索热词'}</Button>
+        </div>
+        <p className="field-hint">从当前主题下最近加载的跨平台推荐标题中提取，进入公众号时自动用搜狗微信搜索生成下方推荐流；只发送关键词，不发送标题或账号。</p>
+        {wechatKeywords.length ? <div className="discovery-wechat-keyword-list" aria-label="近期关键热词">{wechatKeywords.map(keyword => <Button key={keyword} variant="quiet" type="button" onClick={() => { setWechatQuery(keyword); setWechatManualOpen(true) }}>{keyword}</Button>)}</div> : <p className="field-hint" role="status">{loading ? '正在加载发现内容…' : '当前推荐内容还不足以提取热词，先刷新发现内容，或在下方定向搜索。'}</p>}
+        {wechatHot.loading && <p className="field-hint" role="status">正在搜索{wechatHot.keywords.map(keyword => `「${keyword}」`).join('、')}…</p>}
+        {wechatHot.settled && !wechatHot.loading && wechatHot.keywords.length > 0 && <p className="field-hint" role="status">近期热词搜索生成 {wechatHot.entries.length} 条公众号推荐。</p>}
+        {wechatHot.settled && wechatHot.errors.length > 0 && <p className="discovery-wechat-error" role="alert">部分热词搜索失败：{wechatHot.errors.join('；')}{wechatHot.entries.length === 0 && <Button variant="quiet" type="button" className="text-button" onClick={refreshWechatHot} disabled={!wechatHotKeywords.length}>重试</Button>}</p>}
+      </div>
+      <details className="discovery-wechat-manual" open={wechatManualOpen} onToggle={event => setWechatManualOpen(event.currentTarget.open)}>
+        <summary>按关键词定向搜索</summary>
+        <form onSubmit={event => void searchWechat(event)}>
+          <label>搜索方式<select aria-label="搜索方式" value={wechatSearchMode} onChange={event => setWechatSearchMode(event.target.value as 'direct' | 'rsshub')}><option value="direct">直接搜索搜狗微信</option><option value="rsshub">使用 RSSHub 实例</option></select></label>
+          {wechatSearchMode === 'rsshub' && <label>RSSHub 实例地址<Input aria-label="RSSHub 实例地址" placeholder="https://你的 RSSHub 地址" value={wechatInstance} onChange={event => setWechatInstance(event.target.value)} required /></label>}
+          <label>公众号或文章关键词<Input aria-label="公众号或文章关键词" value={wechatQuery} onChange={event => setWechatQuery(event.target.value)} required maxLength={200} /></label>
+          <Button variant="secondary" type="submit" disabled={wechatLoading}>{wechatLoading ? '搜索中…' : '搜索公众号文章'}</Button>
+        </form>
+        <p className="field-hint">仅在提交时向搜狗发送关键词；使用 RSSHub 时，关键词也会发送给所填实例。搜索仅返回首页，可能受验证或限流影响，结果不保证属于同一公众号，直接搜索仅提供摘要。</p>
+        {wechatError && <p role="alert">搜索失败：{wechatError}</p>}
+        {wechatResults && <><p role="status">“{wechatSearchedQuery}”的搜狗搜索结果：{wechatResults.length} 条{wechatResults.length === 0 ? '，请尝试其他关键词或实例。' : ''}</p><CardCollection masonry rowGap={20} data-media="all" className="mixed-gallery" aria-label="公众号搜索结果">{wechatResults.map(item => <ModernGalleryCard key={item.id} item={item} origin="搜狗搜索" saved={savedIDs.has(item.id)} pending={savingUnavailable || pending.has(item.id)} onRead={onRead} onSave={onSave} onDownload={onDownload} />)}</CardCollection></>}
+      </details>
+      <p className="field-hint">下方推荐流还会合并已订阅的公众号 RSS / Atom 文章，覆盖范围、更新时效与正文取决于服务。<Button variant="quiet" type="button" className="text-button" onClick={onSubscriptions}>添加公众号订阅</Button></p>
+    </section>}
     {search && <p className="discovery-search-result" role="status">当前已加载内容中找到 {items.length} 条结果<Button variant="quiet" type="button" className="text-button" onClick={onClearQuery}>清除搜索</Button></p>}
-    {items.length > 0 ? <ViewportCards enabled={items.length > 120}><CardCollection masonry rowGap={20} data-media="all" className="mixed-gallery" aria-label="发现内容">{items.map(entry => <DiscoveryCard key={entry.item.id} entry={entry} saved={savedIDs.has(entry.item.id)} pending={savingUnavailable || pending.has(entry.item.id)} {...cardActions} />)}</CardCollection></ViewportCards> : loading ? <SkeletonGallery count={8} /> : search ? <section className="empty-state"><h2>没有找到匹配的内容</h2><p>试试其他关键词，或清除搜索查看当前内容。</p><Button variant="secondary" type="button" className="button button-secondary" onClick={onClearQuery}>查看全部内容</Button></section> : <section className="empty-state"><h2>还没有可浏览的推荐</h2><p>添加链接开始阅读，或连接平台和订阅来获取个性化内容。</p><div className="empty-state-actions"><Button variant="primary" className="button button-primary" onClick={onSearch}>添加内容</Button><Button variant="secondary" className="button button-secondary" onClick={onSettings}>连接平台</Button><Button variant="quiet" className="text-button" onClick={onSubscriptions}>管理订阅</Button></div></section>}
+    {items.length > 0 ? <ViewportCards enabled={items.length > 120}><CardCollection masonry rowGap={20} data-media="all" className="mixed-gallery" aria-label="发现内容">{items.map(entry => <DiscoveryCard key={entry.item.id} entry={entry} saved={savedIDs.has(entry.item.id)} pending={savingUnavailable || pending.has(entry.item.id)} {...cardActions} />)}</CardCollection></ViewportCards> : loading ? <SkeletonGallery count={8} /> : search ? <section className="empty-state"><h2>没有找到匹配的内容</h2><p>试试其他关键词，或清除搜索查看当前内容。</p><Button variant="secondary" type="button" className="button button-secondary" onClick={onClearQuery}>查看全部内容</Button></section> : platform === 'wechat' ? <section className="empty-state"><h2>{wechatHot.loading ? '正在生成公众号推荐' : '暂未生成公众号推荐'}</h2><p>{wechatHotKeywords.length ? '近期热词搜索暂未返回结果，可重试热词搜索，或使用定向搜索。' : '当前推荐内容还不足以提取热词。刷新发现内容，或按关键词定向搜索公众号文章。'}</p><div className="empty-state-actions">{wechatHotKeywords.length ? <Button variant="primary" type="button" onClick={refreshWechatHot} disabled={wechatHot.loading}>{wechatHot.loading ? <LoaderCircle size={15} className="spin" /> : <RefreshCw size={15} />}重新搜索热词</Button> : <Button variant="primary" type="button" onClick={batchState.retry} disabled={batchState.loading}>刷新发现内容</Button>}<Button variant="secondary" type="button" onClick={onSubscriptions}>管理订阅</Button></div></section> : <section className="empty-state"><h2>还没有可浏览的推荐</h2><p>添加链接开始阅读，或连接平台和订阅来获取个性化内容。</p><div className="empty-state-actions"><Button variant="primary" className="button button-primary" onClick={onSearch}>添加内容</Button><Button variant="secondary" className="button button-secondary" onClick={onSettings}>连接平台</Button><Button variant="quiet" className="text-button" onClick={onSubscriptions}>管理订阅</Button></div></section>}
     <div ref={sentinel} className="gallery-load-more discovery-feed-status" aria-live="polite">{(() => {
       const state = discoveryBottomState(batchState.error, loading, batchState.batch, items.length)
       if (state.kind === 'error') return <><span role="alert">{state.message}</span><Button variant="secondary" className="button button-secondary" onClick={batchState.retry}><RefreshCw size={15} />重试</Button></>

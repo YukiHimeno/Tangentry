@@ -76,7 +76,7 @@ export function MobileMenu({
       <div className="experience-drawer-heading">
         <span className="experience-drawer-brand">
           <BrandMark/>
-          <strong>Tangentry</strong>
+          <strong>OmarTangentry</strong>
         </span>
         <Button variant="quiet" iconOnly
           type="button"

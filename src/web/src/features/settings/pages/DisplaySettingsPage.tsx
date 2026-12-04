@@ -1,4 +1,6 @@
 import type { CSSProperties } from 'react'
+import { hexFromArgb } from '@material/material-color-utilities'
+import { createThemeScheme, themeStyles, useThemeStyle, type ThemeStyle } from '../useThemeStyle'
 import { Button } from '../../../components/ui'
 import type { ContentItem } from '../../../shared/api/types'
 import { ModernGalleryCard } from '../../../shared/ui/ModernGalleryCard'
@@ -23,6 +25,7 @@ function Segmented<T extends string>({ label, value, options, onChange }: { labe
 }
 
 export function DisplaySettingsPage() {
+  const theme = useThemeStyle()
   const cards = useCardAppearance()
   const fonts = useFontSettings()
   const cardsAreDefault = (Object.keys(defaultCardAppearance) as (keyof CardAppearance)[]).every(key => cards.appearance[key] === defaultCardAppearance[key])
@@ -32,6 +35,15 @@ export function DisplaySettingsPage() {
   return <SettingsActionPage className="settings-action-display" title="外观" description="调整内容卡片和阅读排版，右侧实时预览，改动立即生效。">
     <div className="settings-display-layout">
       <div className="settings-display-controls">
+        <section className="settings-appearance-section" aria-labelledby="appearance-theme-title">
+          <header><h2 id="appearance-theme-title">主题</h2><Button variant="quiet" type="button" className="text-button" onClick={theme.reset}>恢复默认</Button></header>
+          <div className="settings-appearance-card">
+            <label className="settings-appearance-row"><span><strong>主题色相</strong></span><span className="settings-range-control"><input aria-label="主题色相" type="range" min={0} max={360} step={1} value={theme.settings.hue} onChange={event => theme.change({ hue: event.currentTarget.valueAsNumber })}/><output>{theme.settings.hue}°</output></span></label>
+            <fieldset className="theme-style-fieldset"><legend>配色方案</legend><div className="theme-style-grid">{(Object.keys(themeStyles) as ThemeStyle[]).map(style => { const palette = createThemeScheme({ ...theme.settings, style }, document.documentElement.dataset.theme === 'dark'); return <label key={style} className="theme-style-choice"><input type="radio" name="theme-style" value={style} checked={theme.settings.style === style} onChange={() => theme.change({ style })}/><span><span className="theme-style-dots" aria-hidden="true">{[palette.primary, palette.secondary, palette.tertiary].map((color, index) => <i key={index} style={{ background: hexFromArgb(color) }}/>)}</span>{themeStyles[style][0]}</span></label> })}</div></fieldset>
+            <Segmented label="配色规格" value={theme.settings.spec} options={[["2021", "2021"], ["2025", "2025"]]} onChange={spec => theme.change({ spec })}/>
+            <label className="settings-appearance-row"><span><strong>减少动画</strong><small>同时遵循系统减少动画设置</small></span><input type="checkbox" className="settings-switch" role="switch" checked={theme.settings.reduceMotion} onChange={event => theme.change({ reduceMotion: event.currentTarget.checked })}/></label>
+          </div>
+        </section>
         <section className="settings-appearance-section" aria-labelledby="appearance-cards-title">
           <header><h2 id="appearance-cards-title">内容卡片</h2><Button variant="quiet" type="button" className="text-button" disabled={cardsAreDefault} onClick={cards.reset}>恢复默认</Button></header>
           <div className="settings-appearance-card">

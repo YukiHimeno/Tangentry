@@ -4,10 +4,9 @@ import { exists, run } from './common.mjs'
 
 const locate = name => run('/usr/bin/which', [name])
 
-// Bundles Homebrew's FFmpeg and whisper.cpp for Apple silicon. Every
-// non-system Mach-O dependency is copied and its load path rewritten, so the
-// app never depends on /opt/homebrew at run time.
-export async function bundleMacTools({ bin, lib, licenses }) {
+// Bundle the host architecture's Homebrew tools and rewrite every non-system
+// Mach-O dependency so the app does not depend on Homebrew at run time.
+export async function bundleMacTools({ bin, lib, licenses, arch }) {
   // Rewrite every non-system Mach-O dependency, including transitive libraries.
   // Copying Homebrew executables alone would still depend on /opt/homebrew.
   const installed = new Map()
@@ -24,7 +23,7 @@ export async function bundleMacTools({ bin, lib, licenses }) {
     return false
   }
   function rpaths(source) {
-    const lines = run('/usr/bin/otool', ['-arch', 'arm64', '-l', source])
+    const lines = run('/usr/bin/otool', ['-arch', arch, '-l', source])
     return [...lines.matchAll(/cmd LC_RPATH\s+cmdsize \d+\s+path (.+?) \(offset/g)].map(match => match[1])
   }
   function expand(value, source, executable) {
@@ -50,14 +49,14 @@ export async function bundleMacTools({ bin, lib, licenses }) {
     names.set(name, source)
     const formula = source.match(/\/Cellar\/([^/]+)\/[^/]+\//)?.[1]
     if (formula) formulas.add(formula)
-    const commands = run('/usr/bin/otool', ['-arch', 'arm64', '-l', source])
+    const commands = run('/usr/bin/otool', ['-arch', arch, '-l', source])
     const minimum = commands.match(/cmd LC_BUILD_VERSION[\s\S]*?\bminos ([\d.]+)/)?.[1]
       || commands.match(/cmd LC_VERSION_MIN_MACOSX[\s\S]*?\bversion ([\d.]+)/)?.[1]
     if (minimum && newerVersion(minimum, minimumSystemVersion)) minimumSystemVersion = minimum
     await cp(source, destination)
     await chmod(destination, 0o755)
     const search = [...rpaths(source).map(v => expand(v, source, executable)), ...inherited]
-    const dependencies = run('/usr/bin/otool', ['-arch', 'arm64', '-L', source]).split('\n').slice(1)
+    const dependencies = run('/usr/bin/otool', ['-arch', arch, '-L', source]).split('\n').slice(1)
       .map(line => line.trim().split(' (compatibility version')[0])
     for (const dependency of new Set(dependencies)) {
       if (dependency.startsWith('/usr/lib/') || dependency.startsWith('/System/Library/')) continue

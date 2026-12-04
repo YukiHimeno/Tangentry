@@ -2,11 +2,16 @@ package app
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"log/slog"
+	"net/url"
 	"strings"
+	"unicode/utf8"
 
 	paperadapter "tangentry/internal/adapters/papers"
 	"tangentry/internal/adapters/platforms/discourse"
+	"tangentry/internal/articles"
 	"tangentry/internal/content"
 	"tangentry/internal/discovery"
 	papersdomain "tangentry/internal/papers"
@@ -19,6 +24,12 @@ type contentImporter struct {
 	records   xiaohongshuRecords
 	documents documentFetcher
 	papers    *paperadapter.Client
+	wechat    interface {
+		FetchWechat(context.Context, string) (articles.Document, error)
+	}
+	wechatSearch interface {
+		Search(context.Context, string) (discovery.Feed, error)
+	}
 }
 
 // importSource resolves one pasted address into a feed. RSS returns the whole
@@ -38,9 +49,31 @@ func (i contentImporter) importSource(ctx context.Context, source, raw string) (
 	return discovery.Feed{Items: []content.Item{item}, Page: 1, Total: 1, SourceTitle: item.Author, Query: raw}, nil
 }
 
+func (i contentImporter) searchWechat(ctx context.Context, query string) (discovery.Feed, error) {
+	if i.wechatSearch == nil {
+		return discovery.Feed{}, discovery.ErrUnavailable
+	}
+	return i.wechatSearch.Search(ctx, query)
+}
+
 func (i contentImporter) importItem(ctx context.Context, source, raw string) (content.Item, error) {
 	p := i.platforms
 	switch source {
+	case "wechat":
+		if i.wechat == nil {
+			return content.Item{}, discovery.ErrUnavailable
+		}
+		doc, err := i.wechat.FetchWechat(ctx, raw)
+		if err != nil {
+			return content.Item{}, err
+		}
+		hash := sha256.Sum256([]byte(wechatIdentity(doc.SourceURL)))
+		id := hex.EncodeToString(hash[:])
+		item := content.Item{ID: "rss:" + id, Platform: "rss", PlatformID: id, Kind: "article", Title: doc.Title, Author: doc.Byline, URL: doc.SourceURL, Description: doc.Text, ArticleBlocks: splitWechatBlocks(doc.Blocks)}
+		if err := content.Validate(item); err != nil {
+			return content.Item{}, articles.ErrUnavailable
+		}
+		return item, nil
 	case "linuxdo":
 		id, err := discourse.ParseTopicURL(raw)
 		if err != nil {
@@ -66,6 +99,43 @@ func (i contentImporter) importItem(ctx context.Context, source, raw string) (co
 	default:
 		return content.Item{}, discovery.ErrInvalidQuery
 	}
+}
+
+// Only the established long-form identifiers identify an article independently
+// of tracking parameters. Opaque /s/<token> links retain their full URL.
+func wechatIdentity(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || !strings.EqualFold(u.Hostname(), "mp.weixin.qq.com") || u.Path != "/s" {
+		return raw
+	}
+	q := u.Query()
+	if len(q["__biz"]) != 1 || len(q["mid"]) != 1 || len(q["idx"]) != 1 || q.Get("__biz") == "" || q.Get("mid") == "" || q.Get("idx") == "" {
+		return raw
+	}
+	identity := url.Values{"__biz": {q.Get("__biz")}, "mid": {q.Get("mid")}, "idx": {q.Get("idx")}}
+	return "https://mp.weixin.qq.com/s?" + identity.Encode()
+}
+
+func splitWechatBlocks(blocks []content.ArticleBlock) []content.ArticleBlock {
+	var result []content.ArticleBlock
+	for _, block := range blocks {
+		limit := 20000
+		if block.Kind == "heading" {
+			limit = 2000
+		}
+		for len(block.Text) > limit {
+			end := limit
+			for !utf8.RuneStart(block.Text[end]) {
+				end--
+			}
+			part := block
+			part.Text = block.Text[:end]
+			result = append(result, part)
+			block.Text = block.Text[end:]
+		}
+		result = append(result, block)
+	}
+	return result
 }
 
 func (i contentImporter) importPaper(ctx context.Context, raw string) (content.Item, error) {

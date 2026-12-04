@@ -100,7 +100,7 @@ export function useSubtitleExport({
       )
       saveFile(
         text,
-        `Tangentry-transcript-${contentId.replace(/[^a-zA-Z0-9_-]/g, '-')}.${track.language.replace(/[^a-zA-Z0-9_-]/g, '-')}.${exportMode}.md`,
+        `OmarTangentry-transcript-${contentId.replace(/[^a-zA-Z0-9_-]/g, '-')}.${track.language.replace(/[^a-zA-Z0-9_-]/g, '-')}.${exportMode}.md`,
         'text/markdown;charset=utf-8',
       )
       setExportNotice('文稿已导出。')

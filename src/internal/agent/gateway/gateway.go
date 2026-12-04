@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"time"
 
@@ -24,6 +25,8 @@ import (
 const ProtocolVersion = "1"
 
 const maxConnectionFileBytes = 16 << 10
+
+var errWindowsGatewayUnsupported = errors.New("Agent Gateway 暂不支持 Windows：连接文件需要安全的 ACL 保护")
 
 type Connection struct {
 	Endpoint  string   `json:"endpoint"`
@@ -47,6 +50,10 @@ func Start(service *agent.Service, dataDir string) (*Gateway, error) {
 }
 
 func StartWithScopes(service *agent.Service, dataDir string, scopes []string) (*Gateway, error) {
+	// chmod cannot establish a private Windows ACL. Fail before creating a token.
+	if runtime.GOOS == "windows" {
+		return nil, errWindowsGatewayUnsupported
+	}
 	if service == nil {
 		return nil, errors.New("agent service unavailable")
 	}
@@ -96,6 +103,9 @@ func normalizeScopes(scopes []string) []string {
 }
 
 func atomicSecretFile(path string, data []byte) error {
+	if runtime.GOOS == "windows" {
+		return errWindowsGatewayUnsupported
+	}
 	file, err := os.CreateTemp(filepath.Dir(path), ".connection-*")
 	if err != nil {
 		return err
@@ -137,6 +147,9 @@ func (g *Gateway) Close() error {
 }
 
 func ReadConnection(path string) (Connection, error) {
+	if runtime.GOOS == "windows" {
+		return Connection{}, errWindowsGatewayUnsupported
+	}
 	info, err := os.Lstat(path)
 	if err != nil {
 		return Connection{}, err
@@ -144,9 +157,24 @@ func ReadConnection(path string) (Connection, error) {
 	if !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 || info.Mode().Perm() != 0600 || info.Size() < 0 || info.Size() > maxConnectionFileBytes {
 		return Connection{}, errors.New("agent connection file permissions must be 0600")
 	}
-	data, err := os.ReadFile(path)
+	file, err := os.Open(path)
 	if err != nil {
 		return Connection{}, err
+	}
+	defer file.Close()
+	openedInfo, err := file.Stat()
+	if err != nil {
+		return Connection{}, err
+	}
+	if !os.SameFile(info, openedInfo) || !openedInfo.Mode().IsRegular() || openedInfo.Mode().Perm() != 0600 || openedInfo.Size() < 0 || openedInfo.Size() > maxConnectionFileBytes {
+		return Connection{}, errors.New("agent connection file permissions must be 0600")
+	}
+	data, err := io.ReadAll(io.LimitReader(file, maxConnectionFileBytes+1))
+	if err != nil {
+		return Connection{}, err
+	}
+	if len(data) > maxConnectionFileBytes {
+		return Connection{}, errors.New("agent connection file is too large")
 	}
 	var connection Connection
 	if err := json.Unmarshal(data, &connection); err != nil {

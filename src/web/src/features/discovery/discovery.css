@@ -89,10 +89,30 @@
 .discovery-home-toolbar .content-count { display: inline; margin: 0; padding: 0 4px; }
 .discovery-feed-status { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; color: var(--muted); font-size: 12px; }
 .discovery-feed-status:empty { display: none; }
+.discovery-wechat-keywords { margin-bottom: 16px; }
+.discovery-wechat-keywords-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.discovery-wechat-keywords-heading > strong { font-size: 14px; }
+.discovery-wechat-keyword-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.discovery-wechat-keyword-list .ui-button { min-height: 32px; padding: 4px 10px; border: 1px solid var(--line-strong); }
+.discovery-wechat-error { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; color: var(--danger); font-size: 12.5px; }
+.discovery-wechat-manual { margin: 4px 0 12px; border-top: 1px solid var(--line); padding-top: 12px; }
+.discovery-wechat-manual > summary { cursor: pointer; color: var(--muted); font-size: 13px; font-weight: 600; list-style-position: inside; }
+.discovery-wechat-manual[open] > summary { margin-bottom: 12px; }
+.discovery-feed-search select { min-width: 0; min-height: 40px; padding: 0 10px; border: 1px solid var(--line-strong); background: var(--canvas); color: var(--text); font: inherit; }
 .empty-state-actions { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .empty-state-actions .text-button { min-height: 36px; padding-inline: 10px; }
 
+.discovery-feed-search { margin-bottom: 20px; padding: 16px; border: 1px solid var(--line); background: var(--card); }
+.discovery-feed-search form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; align-items: end; gap: 12px; }
+.discovery-feed-search label { display: grid; gap: 6px; min-width: 0; color: var(--muted); font-size: 12px; font-weight: 600; }
+.discovery-feed-search label .ui-input { width: 100%; min-height: 40px; border: 1px solid var(--line-strong); background: var(--canvas); }
+.discovery-feed-search form > .ui-button { border: 1px solid var(--line-strong); }
+.discovery-feed-search .field-hint { margin-top: 10px; }
+
 @media (max-width: 760px) {
+  .discovery-feed-search { padding: 12px; }
+  .discovery-feed-search form { grid-template-columns: minmax(0, 1fr); }
+  .discovery-feed-search form > .ui-button { width: 100%; }
   .discovery-topic-dialog { padding: 18px; }
   .discovery-topic-dialog-actions .button { min-height: 44px; }
   .discovery-home-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'heading actions' 'filters filters'; gap: 10px 8px; }

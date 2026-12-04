@@ -37,7 +37,7 @@ export function SubscriptionPortability() {
   }
 
   return <div className="subscription-portability">
-    <div className="subscription-portability-copy"><strong>带走你的来源</strong><span>用 OPML 在 Tangentry 与其他阅读器之间迁移 RSS、播客和频道。</span></div>
+    <div className="subscription-portability-copy"><strong>带走你的来源</strong><span>用 OPML 在 OmarTangentry 与其他阅读器之间迁移 RSS、播客和频道。</span></div>
     <div className="subscription-portability-actions">
       <Button variant="secondary" className="button button-secondary" disabled={busy} onClick={() => void exportOPML()}><Download size={15} aria-hidden="true" />导出 OPML</Button>
       <Button variant="secondary" className="button button-secondary" disabled={busy} onClick={() => input.current?.click()}><Upload size={15} aria-hidden="true" />导入 OPML</Button>

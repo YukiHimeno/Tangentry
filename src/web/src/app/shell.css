@@ -17,15 +17,16 @@
 .experience-sidebar {
   position: fixed; z-index: 40; inset: 0 auto 0 0; width: var(--shell-offset);
   display: flex; flex-direction: column; gap: 4px; padding: 12px 10px;
-  background: var(--sidebar); border-right: 1px solid var(--line);
+  background: var(--sidebar); border-right: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
 }
-.experience-sidebar-head { display: flex; align-items: center; height: 40px; margin-bottom: 8px; }
+.experience-sidebar-head { display: flex; align-items: center; height: 48px; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent); }
 .brand-button { display: inline-flex; align-items: center; gap: 10px; min-width: 0; height: 40px; padding: 0 8px; border-radius: var(--radius); color: var(--ink); }
-.brand-mark { flex-shrink: 0; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--action); color: var(--inverse); }
+.brand-mark { flex-shrink: 0; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: var(--radius-xs); background: var(--action); color: var(--inverse); }
 .brand-mark svg, .empty-brand svg { display: block; width: 100%; height: 100%; }
 .brand-name { font: 600 16px/1 var(--font-display); letter-spacing: -.01em; white-space: nowrap; }
 .experience-links { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; scrollbar-width: none; }
-.experience-nav-group { display: flex; flex-direction: column; gap: 1px; }
+.experience-nav-group { display: flex; flex-direction: column; gap: 3px; }
+.experience-nav-group:not(.experience-nav-utility) { padding: 4px; border: 1px solid var(--line); background: color-mix(in srgb, var(--card) 42%, transparent); }
 .saved-view-nav-list { display: flex; flex-direction: column; gap: 1px; margin: 2px 0 3px 18px; padding-left: 5px; border-left: 1px solid var(--line); }
 .saved-view-nav-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px; }
 .saved-view-nav-row > button { display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 32px; padding: 0 8px; border-radius: var(--radius-sm); color: var(--muted); font-size: 12.5px; text-align: left; }
@@ -47,7 +48,7 @@
 .experience-links button > span, .experience-mobile-links button > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .experience-links button small, .experience-mobile-links button small { color: var(--faint); font: 500 11px/1 var(--font-display); font-variant-numeric: tabular-nums; }
 .experience-links button small.is-live, .experience-mobile-links button small.is-live { min-width: 18px; padding: 3px 5px; border-radius: var(--radius-full); background: var(--accent); color: var(--inverse); text-align: center; }
-.experience-links button.active, .experience-mobile-links button.active { background: var(--card); color: var(--ink); box-shadow: var(--shadow); }
+.experience-links button.active, .experience-mobile-links button.active { background: var(--accent-soft); color: var(--accent-ink); font-weight: 650; }
 .experience-links button.active svg, .experience-mobile-links button.active svg { color: var(--accent); }
 .experience-nav-utility { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); }
 .experience-sidebar-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; padding: 6px 2px 0 10px; }
@@ -92,7 +93,7 @@
 .experience-location-title strong { overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
 .discovery-search {
   flex: 1 1 420px; min-width: 0; max-width: 520px; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 6px 0 12px; margin-inline: auto;
-  border: 1px solid var(--line-strong); border-radius: var(--radius-full); background: var(--card); color: var(--faint);
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--muted);
 }
 .discovery-search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .discovery-search input { flex: 1; min-width: 0; min-height: 0; width: 100%; height: 34px; padding: 0; border: 0; background: transparent; outline: none; color: var(--ink); font-size: 13px; }
@@ -100,7 +101,7 @@
 .experience-header-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; flex-shrink: 0; }
 .discovery-search + .experience-header-actions { margin-left: 0; }
 .experience-add {
-  display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 13px 0 10px; border-radius: var(--radius-full);
+  display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 13px 0 10px; border-radius: var(--radius);
   background: var(--action); color: var(--inverse); font-size: 13px; font-weight: 600; white-space: nowrap;
   transition: background-color 140ms var(--ease-out), transform 120ms var(--ease-out);
 }
@@ -156,7 +157,7 @@
   .experience[data-view='discovery'] .experience-location-title { display: none; }
   .experience-mobile-brand { display: none; }
   .discovery-search { flex-basis: 0; margin-inline: 0; }
-  .experience-add { width: 40px; height: 40px; padding: 0; justify-content: center; border-radius: 50%; }
+  .experience-add { width: 40px; height: 40px; padding: 0; justify-content: center; border-radius: var(--radius); }
   .experience-add span { display: none; }
   .experience-workspace { padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom)); }
   .content-container { padding: 18px 16px 40px; }

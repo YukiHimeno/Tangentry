@@ -6,6 +6,8 @@ test-results/
 /data/
 bin/
 /build/
+/ci-artifacts/
+/release-assets/
 /src/build/
 /src/resources/
 /src/.mygo/
@@ -22,6 +24,7 @@ bin/
 /docs/*
 !/docs/licenses/
 !/docs/ARCHITECTURE.md
+!/docs/workbuddy-mcp.md
 !/docs/images/
 # Browser captures and design references are local workbench artifacts, never CI inputs.
 /docs/screenshots/

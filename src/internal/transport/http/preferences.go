@@ -56,7 +56,7 @@ func (h *Handler) preferencePut(w http.ResponseWriter, r *http.Request) {
 		write(w, http.StatusBadRequest, apiError{"invalid_preference", "自动字幕偏好值无效。"})
 		return
 	}
-	if key == preferences.CardAppearanceKey || key == preferences.FontSettingsKey {
+	if key == preferences.CardAppearanceKey || key == preferences.FontSettingsKey || key == preferences.ThemeStyleKey {
 		var settings map[string]json.RawMessage
 		if json.Unmarshal([]byte(input.Value), &settings) != nil || settings == nil {
 			write(w, http.StatusBadRequest, apiError{"invalid_preference", "外观偏好格式无效。"})

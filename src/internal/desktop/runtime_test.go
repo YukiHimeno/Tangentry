@@ -3,6 +3,7 @@ package desktop
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -62,6 +63,44 @@ func TestRuntimePathsSurviveMovingTheBundle(t *testing.T) {
 	}
 	if err := ConfigureRuntime(second, data); err == nil {
 		t.Fatal("incomplete bundle accepted")
+	}
+}
+
+func TestMCPBridgePathTracksBundle(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("MCP is disabled until Windows ACL protection is implemented")
+	}
+	t.Setenv("TANGENTRY_MCP_PATH", "stale")
+	t.Setenv("PATH", os.Getenv("PATH"))
+	first, second, data := packagedFixture(t), packagedFixture(t), t.TempDir()
+	for _, root := range []string{first, second} {
+		if err := os.WriteFile(toolPath(filepath.Join(root, "runtime"), "tangentry-mcp"), []byte("fixture"), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := ConfigureRuntime(first, data); err != nil {
+		t.Fatal(err)
+	}
+	bridge := os.Getenv("TANGENTRY_MCP_PATH")
+	if bridge != toolPath(filepath.Join(data, "runtime"), "tangentry-mcp") {
+		t.Fatalf("unexpected bridge path: %s", bridge)
+	}
+	if err := ConfigureRuntime(second, data); err != nil {
+		t.Fatal(err)
+	}
+	resolved, err := filepath.EvalSymlinks(bridge)
+	expected, expectedErr := filepath.EvalSymlinks(toolPath(filepath.Join(second, "runtime"), "tangentry-mcp"))
+	if err != nil || expectedErr != nil || resolved != expected {
+		t.Fatalf("bridge did not follow moved bundle: %s, %v", resolved, err)
+	}
+	if err := os.Remove(toolPath(filepath.Join(second, "runtime"), "tangentry-mcp")); err != nil {
+		t.Fatal(err)
+	}
+	if err := ConfigureRuntime(second, data); err != nil {
+		t.Fatal(err)
+	}
+	if os.Getenv("TANGENTRY_MCP_PATH") != "" {
+		t.Fatal("missing bridge was advertised")
 	}
 }
 

@@ -9,6 +9,8 @@ import { toWebVTT } from './captions'
 import { BilibiliEmbedPlayer } from '../../shared/media/BilibiliEmbedPlayer'
 import { useNativePlaybackClock } from './useNativePlaybackClock'
 import { captureVideoFrame } from '../../shared/media/captureFrame'
+import { VideoControls } from './VideoControls'
+import './player.css'
 
 // The application proxy supplies a combined MP4. Notes and subtitles read the
 // same native clock; no iframe guessing, wall-clock estimates or media download.
@@ -155,7 +157,7 @@ export const BilibiliStreamPlayer = forwardRef<PlaybackHandle, {
   return <div className="bilibili-stream-player">
     <div className="online-video-stage player-capture-stage">
       {session && overlay}
-      {session ? <video ref={nodeRef} className="local-video" aria-label="B站在线视频播放器" title={title} controls playsInline autoPlay preload="auto" src={'/api/playback/sessions/' + session.id + '/media'}
+      {session ? <><video ref={nodeRef} className="local-video" aria-label="B站在线视频播放器" title={title} playsInline autoPlay preload="auto" src={'/api/playback/sessions/' + session.id + '/media'}
         onLoadedMetadata={() => { const node = video.current; if (node && resume.current > 0 && resume.current < node.duration) node.currentTime = resume.current; onReady?.(true); try { onAudioStreamChange?.((node as HTMLVideoElement & { captureStream?: () => MediaStream })?.captureStream?.() ?? null) } catch { onAudioStreamChange?.(null) }; report() }}
         onLoadedData={() => { decoded.current = true; clearConnectionTimer(); clearBufferTimer() }}
         onWaiting={watchBuffer} onStalled={watchBuffer}
@@ -163,7 +165,7 @@ export const BilibiliStreamPlayer = forwardRef<PlaybackHandle, {
         onTimeUpdate={() => { report(); checkpoint() }} onSeeking={() => { engaged.current = true; clearBufferTimer(); report() }} onSeeked={() => { report(); checkpoint(true) }}
         onPlay={() => { engaged.current = true; onPlaying?.(true); checkpoint(true) }}
         onPause={() => { clearBufferTimer(); onPlaying?.(false); report(); checkpoint(true) }} onEnded={() => { clearBufferTimer(); onPlaying?.(false); report(); checkpoint(true); onEnded?.() }}
-        onError={() => failPlayback(mediaFailureReason(video.current))}>{captionURL&&captions&&<track key={captionURL} kind="captions" src={captionURL} srcLang={captions.language==='ai-zh'?'zh':captions.language} label={captions.label}/>}</video> : <p role="status"><LoaderCircle size={18} className="spin"/>{error || '正在连接视频…'}</p>}
+        onError={() => failPlayback(mediaFailureReason(video.current))}>{captionURL&&captions&&<track key={captionURL} kind="captions" src={captionURL} srcLang={captions.language==='ai-zh'?'zh':captions.language} label={captions.label}/>}</video><VideoControls media={video} identity={session.id} /></> : <p role="status"><LoaderCircle size={18} className="spin"/>{error || '正在连接视频…'}</p>}
     </div>
     <Button variant="quiet" iconOnly className="icon-button online-player-switch" aria-label="使用 B站官方播放器" title="使用 B站官方播放器" onClick={() => { resume.current = getPosition() ?? resume.current; setEmbedded(true) }}><MonitorPlay size={16}/></Button>
   </div>

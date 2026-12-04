@@ -21,33 +21,31 @@
   font-synthesis: none; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased;
 
   /* Surfaces: canvas is the page, card is anything lifted from it. */
-  --canvas: #f6f6f3;
-  --sidebar: #efefeb;
+  --canvas: #f4faff;
+  --sidebar: #e7f6ff;
   --card: #ffffff;
-  --surface: #ededea;
-  --raised: #e2e2dd;
-  --hover: rgb(24 24 27 / .05);
-  --selected: rgb(24 24 27 / .08);
+  --surface: #daf1ff;
+  --raised: #bfe8ff;
+  --hover: rgb(0 55 74 / .06);
+  --selected: rgb(0 104 125 / .12);
 
   /* Text */
-  --ink: #18181b;
-  --muted: #5d5d64;
-  --faint: #64646b;
-  --inverse: #ffffff;
+  --ink: #00374a;
+  --muted: #34657b;
+  --faint: #34657b;
+  --inverse: #f0fbff;
 
-  /* Lines */
-  --line: #e2e2dd;
-  --line-strong: #d2d2cc;
-  --control-line: #a9a9a2;
-
-  /* Actions and accent: monochrome. State is carried by ink weight and fill, never hue. */
-  --action: #18181b;
-  --action-hover: #34343a;
-  --accent: #27272a;
-  --accent-hover: #3f3f46;
-  --accent-ink: #18181b;
-  --accent-soft: rgb(24 24 27 / .07);
-  --accent-line: rgb(24 24 27 / .28);
+  /* Lines and tonal actions follow the active color scheme. */
+  --line: #89b9d1;
+  --line-strong: #6696ae;
+  --control-line: #557f94;
+  --action: #00687d;
+  --action-hover: #005568;
+  --accent: #00687d;
+  --accent-hover: #005568;
+  --accent-ink: #00687d;
+  --accent-soft: #d7e9ef;
+  --accent-line: #6696ae;
   --primary: var(--accent);
   --primary-hover: var(--accent-hover);
   --danger: #9b2c22;
@@ -64,10 +62,11 @@
   --douyin: #087f85;
   --rss-orange: #e87500;
   --linuxdo: #2d8a73;
+  --wechat-green: #07884a;
   --platform-neutral: #5d5d64;
 
-  --frosted: rgb(246 246 243 / .82);
-  --frosted-line: rgb(24 24 27 / .07);
+  --frosted: rgb(244 250 255 / .9);
+  --frosted-line: rgb(0 55 74 / .1);
 
   --gray-50: #fafaf9; --gray-100: #f4f4f2; --gray-200: #e9e9e6; --gray-300: #dcdcd7; --gray-400: #b9b9b2;
   --gray-500: #94948d; --gray-600: #6f6f69; --gray-700: #55554f; --gray-800: #3a3a36; --gray-900: #1f1f1d;
@@ -78,15 +77,15 @@
   --shadow-lg: 0 2px 6px rgb(16 16 20 / .06), 0 20px 48px rgb(16 16 20 / .12);
   --shadow-xl: var(--shadow-lg);
 
-  --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
-  --radius-full: 9999px;
-  --card-radius: 12px;
-  --media-radius: 8px;
+  --radius-xs: 1px;
+  --radius-sm: 2px;
+  --radius: 3px;
+  --radius-md: 3px;
+  --radius-lg: 4px;
+  --radius-xl: 4px;
+  --radius-full: 3px;
+  --card-radius: 3px;
+  --media-radius: 3px;
   --card-pad: 0px;
 
   --sidebar-width: 236px;
@@ -138,6 +137,7 @@
   --douyin: #5bd4d3;
   --rss-orange: #ffb45c;
   --linuxdo: #71d2b4;
+  --wechat-green: #3fd17c;
   --platform-neutral: #b4b4bd;
   --frosted: rgb(17 17 19 / .82);
   --frosted-line: rgb(255 255 255 / .07);
@@ -173,14 +173,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 /* ---------- Buttons ---------- */
 .button {
-  min-height: 36px; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-  padding: 7px 14px; border: 1px solid transparent; border-radius: var(--radius);
-  font-size: 13px; font-weight: 500; line-height: 1.3; white-space: nowrap; text-decoration: none;
+  min-height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 8px 18px; border: 1px solid transparent; border-radius: var(--radius-md);
+  font-size: 13px; font-weight: 600; line-height: 1.3; white-space: nowrap; text-decoration: none;
   transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), transform 120ms var(--ease-out);
 }
 .button svg { flex-shrink: 0; }
 .button-primary { color: var(--inverse); background: var(--action); }
-.button-secondary { background: var(--card); border-color: var(--line-strong); color: var(--ink); box-shadow: var(--shadow-sm); }
+.button-secondary { background: var(--surface); border-color: transparent; color: var(--ink); }
 .button-accent { color: var(--inverse); background: var(--accent); }
 .button-quiet { background: transparent; color: var(--ink); }
 .icon-button {
@@ -267,7 +267,7 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--accent); }
 
 /* Segmented control and filter chips share one shape: a quiet track with a lifted selection. */
 .segmented, .media-filters, .subscription-views, .subscription-read-filters, .gallery-source-switch, .download-segment, .download-task-filters, .note-pin-filter, .bilibili-tabs, .progress-filter-options, .inbox-options {
-  display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: var(--radius); background: var(--surface);
+  display: inline-flex; align-items: center; gap: 2px; padding: 4px; border-radius: var(--radius-md); background: var(--surface);
   max-width: 100%; overflow-x: auto; scrollbar-width: none;
 }
 :is(.segmented, .media-filters, .subscription-views, .subscription-read-filters, .gallery-source-switch, .download-segment, .download-task-filters, .note-pin-filter, .bilibili-tabs)::-webkit-scrollbar { display: none; }
@@ -282,7 +282,7 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--accent); }
 :is(.progress-filter-options, .inbox-options) > label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
 :is(.progress-filter-options, .inbox-options) > label:has(input:disabled) { opacity: .5; cursor: not-allowed; }
 :is(.segmented, .media-filters, .subscription-views, .subscription-read-filters, .gallery-source-switch, .download-segment, .download-task-filters, .note-pin-filter, .bilibili-tabs) > button[aria-pressed='true'],
-:is(.progress-filter-options, .inbox-options) > label:has(input:checked) { background: var(--card); color: var(--ink); box-shadow: var(--shadow); }
+:is(.progress-filter-options, .inbox-options) > label:has(input:checked) { background: var(--card); color: var(--accent-ink); font-weight: 600; }
 @media (hover: hover) and (pointer: fine) {
   :is(.segmented, .media-filters, .subscription-views, .subscription-read-filters, .gallery-source-switch, .download-segment, .download-task-filters, .note-pin-filter, .bilibili-tabs) > button:not([aria-pressed='true']):not(:disabled):hover,
   :is(.progress-filter-options, .inbox-options) > label:not(:has(input:checked)):hover { color: var(--ink); }

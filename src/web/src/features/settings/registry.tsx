@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Bot, Compass, Database, Eye, LayoutGrid, RefreshCw, Sparkles, UserRound } from 'lucide-react'
+import { Bot, Compass, Database, Eye, Info, LayoutGrid, RefreshCw, Sparkles, UserRound } from 'lucide-react'
 import { SettingsOverview } from './pages/SettingsOverview'
 import { DisplaySettingsPage } from './pages/DisplaySettingsPage'
 import { DiscoverySettingsPage } from './pages/DiscoverySettingsPage'
@@ -8,11 +8,12 @@ import { AIServiceSettingsPage, type AIServiceTab } from './pages/AIServiceSetti
 import { AgentSettingsPage } from './pages/AgentSettingsPage'
 import { DataSettingsPage, type DataTab } from './pages/DataSettingsPage'
 import { ComponentsUpdatesSettingsPage } from './pages/ComponentsUpdatesSettingsPage'
+import { AboutSettingsPage } from './pages/AboutSettingsPage'
 import type { useDownloads } from '../downloads/useDownloads'
 import type { Feed } from '../../shared/api/types'
 import type { SettingsHealth } from './useSettingsHealth'
 
-export type SettingsSection = 'overview' | 'appearance' | 'discovery' | 'accounts' | 'ai' | 'agent' | 'data' | 'system'
+export type SettingsSection = 'overview' | 'appearance' | 'discovery' | 'accounts' | 'ai' | 'agent' | 'data' | 'system' | 'about'
 export type SettingsTab = AIServiceTab | DataTab
 export type SettingsRoute = { section: SettingsSection; tab?: SettingsTab; platform?: string; target?: string; hasHash?: boolean }
 export type SettingsPageContext = {
@@ -60,7 +61,7 @@ export const settingsRegistry: readonly SettingsRegistryItem[] = [
     render: ({ route, onTabChange }) => <AIServiceSettingsPage active value={(route.tab as AIServiceTab) || 'provider'} onChange={onTabChange} />,
   },
   {
-    id: 'agent', group: '连接', label: 'Agent 与 MCP', icon: <Bot size={16} aria-hidden="true" />, keywords: ['gateway', '令牌', '客户端', '权限', 'mcp'],
+    id: 'agent', group: '连接', label: 'Agent 与 MCP', icon: <Bot size={16} aria-hidden="true" />, keywords: ['workbuddy', 'gateway', '令牌', '客户端', '权限', 'mcp'],
     render: () => <AgentSettingsPage active />,
   },
   {
@@ -70,6 +71,10 @@ export const settingsRegistry: readonly SettingsRegistryItem[] = [
   {
     id: 'system', group: '系统', label: '组件与更新', icon: <RefreshCw size={16} aria-hidden="true" />, keywords: ['版本', '更新', 'yt-dlp', 'ffmpeg', 'whisper'],
     render: ({ downloads }) => <ComponentsUpdatesSettingsPage active downloads={downloads} />,
+  },
+  {
+    id: 'about', group: '系统', label: '关于', icon: <Info size={16} aria-hidden="true" />, keywords: ['项目', '仓库', 'github', 'fork', '原版'],
+    render: () => <AboutSettingsPage />,
   },
 ]
 

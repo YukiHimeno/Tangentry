@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -61,6 +62,9 @@ func (gatewayRepo) ListReviews(context.Context, string, int) ([]agent.ReviewEven
 }
 
 func TestGatewayRequiresBearerAndScope(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("gateway is disabled on Windows")
+	}
 	root := t.TempDir()
 	g, err := StartWithScopes(agent.New(gatewayProvider{}, gatewayRepo{}), root, []string{agent.ScopeContentRead})
 	if err != nil {
@@ -91,6 +95,9 @@ func TestGatewayRequiresBearerAndScope(t *testing.T) {
 }
 
 func TestGatewayCloseRevokesTokenBeforeShutdown(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("gateway is disabled on Windows")
+	}
 	service := agent.New(gatewayProvider{}, gatewayRepo{})
 	root := t.TempDir()
 	g, err := StartWithScopes(service, root, []string{agent.ScopeContentRead})
@@ -234,7 +241,26 @@ func TestPublishImagesRejectsUnsupportedAndOversizedResources(t *testing.T) {
 	}
 }
 
+func TestReadConnectionRejectsInsecurePermissions(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows permission bits do not represent ACLs")
+	}
+	path := filepath.Join(t.TempDir(), "connection.json")
+	if err := os.WriteFile(path, []byte(`{"endpoint":"http://127.0.0.1:1234","token":"`+strings.Repeat("a", 64)+`","version":"1","expiresAt":9999999999}`), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ReadConnection(path); err == nil {
+		t.Fatal("connection file with insecure permissions was accepted")
+	}
+}
+
 func TestReadConnectionRejectsSymlinkAndOversizedFile(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("gateway is disabled on Windows")
+	}
 	root := t.TempDir()
 	target := filepath.Join(root, "target")
 	if err := os.WriteFile(target, []byte(`{"endpoint":"http://127.0.0.1:1234","token":"`+strings.Repeat("a", 64)+`","version":"1","expiresAt":9999999999}`), 0600); err != nil {

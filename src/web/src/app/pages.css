@@ -1,7 +1,8 @@
 /* ---------- Page grammar: heading, sections, toolbars, empty states ---------- */
 .page-heading { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; margin: 4px 0 22px; }
 .page-heading-copy { min-width: 0; flex: 1 1 320px; }
-.page-heading h1 { margin: 0; font-size: 26px; font-weight: 650; letter-spacing: -.01em; line-height: 1.2; }
+.page-heading h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }
+.page-heading h1::before, .discovery-heading h1::before { content: ''; display: inline-block; width: 4px; height: .8em; margin-right: 9px; background: var(--accent); vertical-align: -.02em; }
 .page-heading p { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
 .page-heading-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 /* Without a summary line the title and its action share one centred row at every width. */

@@ -19,7 +19,7 @@ export async function requestResponse(path: string, options: RequestInit = {}, f
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error
     if (options.signal?.aborted) throw error
-    throw new APIError('无法连接 Tangentry，请确认服务仍在运行。', 'network_error', 0)
+    throw new APIError('无法连接 OmarTangentry，请确认服务仍在运行。', 'network_error', 0)
   }
   if (!response.ok) {
     const error = await response.json().catch(() => ({})) as { message?: string; code?: string; details?: unknown }

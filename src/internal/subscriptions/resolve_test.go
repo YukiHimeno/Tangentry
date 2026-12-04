@@ -11,6 +11,20 @@ import (
 	"tangentry/internal/subscriptions"
 )
 
+func TestWechatArticleIsNotASubscription(t *testing.T) {
+	service := subscriptions.NewService(nil, nil)
+	defer service.Close()
+	ctx := context.Background()
+	for _, raw := range []string{"https://mp.weixin.qq.com/s/example", "https://mp.weixin.qq.com/s?__biz=example"} {
+		if _, err := service.Resolve(ctx, raw); err == nil {
+			t.Fatalf("resolved article %q as a feed", raw)
+		}
+		if _, _, err := service.Create(ctx, subscriptions.Input{Type: "rss", Query: raw}); err == nil {
+			t.Fatalf("created article %q as a feed", raw)
+		}
+	}
+}
+
 func TestConfirmedChannelIDSurvivesOptionalNameFailure(t *testing.T) {
 	store, err := sqlite.Open(filepath.Join(t.TempDir(), "source.db"))
 	if err != nil {

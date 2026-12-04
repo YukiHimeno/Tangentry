@@ -72,11 +72,11 @@ export function UpdaterSettings({ active = true }: { active?: boolean }) {
   }
 
   const date = useMemo(() => status.date ? new Date(status.date).toLocaleString('zh-CN') : '', [status.date])
-  if (!isDesktop) return <SettingsTask><div className="settings-list-card" data-setting="application-update"><SettingsRow className="settings-app-row" title="Tangentry" description={`Web 版本 ${webVersion} · ${capabilities.server ? '由运行环境管理更新' : '浏览器预览'}`}/></div></SettingsTask>
+  if (!isDesktop) return <SettingsTask><div className="settings-list-card" data-setting="application-update"><SettingsRow className="settings-app-row" title="OmarTangentry" description={`Web 版本 ${webVersion} · ${capabilities.server ? '由运行环境管理更新' : '浏览器预览'}`}/></div></SettingsTask>
 
   return <SettingsTask>
     <div className="settings-list-card" data-setting="application-update">
-      <SettingsRow className="settings-app-row" title="Tangentry" description={`版本 ${status.currentVersion || '开发版'}${status.available ? ` · 有新版本 ${status.version}` : status.lastCheck && status.state === 'idle' ? ' · 已是最新' : ''}`}>
+      <SettingsRow className="settings-app-row" title="OmarTangentry" description={`版本 ${status.currentVersion || '开发版'}${status.available ? ` · 有新版本 ${status.version}` : status.lastCheck && status.state === 'idle' ? ' · 已是最新' : ''}`}>
         <button type="button" className="button button-secondary" disabled={pending || status.state === 'checking' || !status.enabled} onClick={() => void run('Updater.Check', true)}>{status.state === 'checking' ? <LoaderCircle size={15} className="spin"/> : <Check size={15}/>}检查更新</button>
       </SettingsRow>
       <SettingsRow title="自动检查更新" description="启动后检查一次，之后每 6 小时检查。"><input className="settings-switch" role="switch" aria-label="自动检查更新" type="checkbox" checked={status.automaticChecks} disabled={pending || !status.enabled} onChange={event => void run('Updater.SetAutomaticChecks', event.target.checked)}/></SettingsRow>

@@ -1,4 +1,10 @@
 .agent-recommended { margin-left:8px; color:var(--accent-ink); font-size:12px; font-weight:500; }
 .agent-config { padding:18px; border-bottom:1px solid var(--line); background:var(--surface); }
 .agent-config pre { margin:0 0 14px; color:var(--ink); font:12px/1.7 var(--font-mono); white-space:pre-wrap; overflow-wrap:anywhere; }
+.agent-config p, .agent-config ol { margin:0 0 14px; color:var(--ink); font-size:13px; line-height:1.7; }
+.agent-config ol { padding-left:20px; }
+.agent-config li + li { margin-top:6px; }
+.agent-bridge-label { display:flex; flex-direction:column; gap:6px; margin-bottom:14px; color:var(--ink); font-size:13px; }
+.agent-bridge-label span { color:var(--muted); }
+.agent-bridge-input { width:100%; box-sizing:border-box; padding:8px 10px; border:1px solid var(--line); border-radius:6px; color:var(--ink); background:var(--surface); font:13px var(--font-mono); }
 .agent-run-error { color:var(--danger); }

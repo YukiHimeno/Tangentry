@@ -12,6 +12,7 @@ export const platformMetadata: Readonly<Record<string, PlatformMetadata>> = {
   rss: { label: 'RSS', colorToken: '--rss-orange' },
   pdf: { label: 'PDF', colorToken: '--platform-neutral' },
   linuxdo: { label: 'Linux.do', colorToken: '--linuxdo' },
+  wechat: { label: '公众号', colorToken: '--wechat-green' },
 }
 
 const creatorViewPlatforms = new Set(['bilibili', 'youtube', 'linuxdo', 'xiaoyuzhou'])

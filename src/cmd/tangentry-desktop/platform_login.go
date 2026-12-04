@@ -246,7 +246,7 @@ const platformLoginPreload = `(function(){
     function checkGoogleBlock(){
       const body=(document.body&&document.body.innerText||'').toLowerCase();
       if(location.hostname.endsWith('google.com') && (body.includes('this browser or app may not be secure') || body.includes('此浏览器或应用可能不安全'))){
-        text.textContent='Google 拒绝了嵌入式浏览器登录，请改用浏览器 Cookie 或 OAuth。Tangentry 不会绕过此安全检查。';
+        text.textContent='Google 拒绝了嵌入式浏览器登录，请改用浏览器 Cookie 或 OAuth。OmarTangentry 不会绕过此安全检查。';
         button.disabled=true;
       }
     }

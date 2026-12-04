@@ -24,6 +24,10 @@ func (h *discoveryHandler) importSearch(w http.ResponseWriter, r *http.Request) 
 	}
 	feed, err := h.browse.Imports(r.Context(), r.PathValue("source"), r.URL.Query().Get("q"))
 	if err != nil {
+		if r.PathValue("source") == "wechat" && errors.Is(err, discovery.ErrInvalidQuery) {
+			write(w, 400, apiError{"invalid_wechat_link", "请输入完整的 mp.weixin.qq.com 微信公众号文章链接。"})
+			return
+		}
 		if r.PathValue("source") == "xiaohongshu" && errors.Is(err, discovery.ErrInvalidQuery) {
 			write(w, 400, apiError{"invalid_xiaohongshu_link", "请输入小红书单条笔记完整地址或分享链接；当前不支持用户主页与列表。"})
 			return

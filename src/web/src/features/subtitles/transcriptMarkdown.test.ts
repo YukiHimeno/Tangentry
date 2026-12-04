@@ -27,7 +27,7 @@ test('Markdown preserves exact timings, multilingual multiline text, modes and f
   expect(output).toContain('> Final source line')
   expect(output).toContain('?p=1&keep=1&t=0')
   expect(output).toContain('?p=1&keep=1&t=9258')
-  expect(output).toContain('[在 Tangentry 查看](<' + readerURL + '>)')
+  expect(output).toContain('[在 OmarTangentry 查看](<' + readerURL + '>)')
   expect(JSON.stringify(track)).toBe(before)
   expect(transcriptMarkdown(track, source, readerURL, 'original', ['译文'])).not.toContain('> 译文')
   expect(() => transcriptMarkdown(track, source, readerURL, 'translated', ['译文'])).toThrow('译文尚未完成')

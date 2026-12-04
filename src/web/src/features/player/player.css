@@ -18,3 +18,23 @@
 .player-source-label { display: grid; gap: 6px; color: var(--muted); font-size: 12px; margin-bottom: 12px; }
 .player-source-label select { border: 1px solid var(--control-line); border-radius: var(--radius); background: var(--canvas); padding: 8px; min-height: 40px; }
 @media (max-width: 760px) { .player-source-label select { min-height: 44px; } .player-footer { align-items: stretch; } }
+
+/* Controls sit over the video so the surrounding reading layout stays stable. */
+.video-controls { position: absolute; z-index: 5; inset: auto 0 0; display: grid; gap: 2px; padding: 22px 12px 8px; border-radius: 0 0 var(--radius) var(--radius); color: #fff; background: linear-gradient(transparent, rgb(0 0 0 / .88)); }
+.video-controls-hidden:not(:focus-within) { opacity: 0; pointer-events: none; }
+.video-control-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.video-control-button { display: inline-grid; place-items: center; flex: none; min-width: 36px; height: 36px; padding: 0 6px; border: 0; border-radius: var(--radius); background: transparent; color: inherit; cursor: pointer; }
+.video-control-button:hover, .video-control-button[aria-pressed=true] { background: rgb(255 255 255 / .18); }
+.video-control-button:focus-visible, .video-controls input:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.video-control-button:disabled { opacity: .5; cursor: default; }
+.video-play { background: rgb(255 255 255 / .16); }
+.video-time, .video-rate { font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.video-control-spacer { flex: 1; }
+.video-progress, .video-volume { accent-color: var(--accent); cursor: pointer; }
+.video-progress { width: 100%; height: 18px; margin: 0; }
+.video-progress:disabled { opacity: .5; cursor: default; }
+.video-volume { width: 72px; height: 24px; margin: 0; }
+.video-control-error { margin: 2px 4px; color: #fff; font-size: 12px; }
+.player-capture-stage:fullscreen { display: grid; place-items: center; background: #111; }
+.player-capture-stage:fullscreen .local-video { width: 100%; height: 100%; max-height: none; object-fit: contain; }
+@media (max-width: 600px) { .video-controls { padding-inline: 8px; } .video-control-button { min-width: 40px; height: 40px; } .video-volume, .video-pip { display: none; } .video-control-row { flex-wrap: wrap; gap: 0; } }

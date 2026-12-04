@@ -37,6 +37,7 @@ import { Toast } from '../shared/ui/Toast'
 import { useToast } from '../shared/hooks/useToast'
 import { useCardAppearance } from '../features/settings/useCardAppearance'
 import { useFontSettings } from '../features/settings/useFontSettings'
+import { useThemeStyle } from '../features/settings/useThemeStyle'
 import { ToolsPage } from '../features/settings/ToolsPage'
 import { PageLoadBoundary } from './PageLoadBoundary'
 import { BrandMark } from '../shared/ui/BrandMark'
@@ -63,6 +64,7 @@ const BilibiliPage = lazy(() => import('../features/bilibili/BilibiliPage').then
 export function App() {
   useCardAppearance()
   useFontSettings()
+  useThemeStyle()
   const discovery = useFeed()
   const library = useLibrary()
   const viewingHistory = useViewingHistory()

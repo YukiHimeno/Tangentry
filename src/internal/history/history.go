@@ -59,13 +59,24 @@ type Service struct {
 
 func New(repository Repository) *Service { return &Service{repository: repository, now: time.Now} }
 
-func (s *Service) Viewing(ctx context.Context) ([]Entry, error) { return s.repository.ListViewing(ctx) }
+func (s *Service) Viewing(ctx context.Context) ([]Entry, error) {
+	entries, err := s.repository.ListViewing(ctx)
+	for i := range entries {
+		// Older history snapshots did not record that article bodies were removed.
+		if entries[i].Item.Kind == "article" {
+			entries[i].Item.Partial = true
+		}
+	}
+	return entries, err
+}
 
 // snapshot keeps what a history card shows: a bounded description and the
 // cover image, as browser history always stored it.
 func snapshot(item content.Item) content.Item {
-	item.ArticleBlocks, item.Transcripts, item.PreviewText, item.SavedAt, item.Partial = nil, nil, "", 0, false
-	item.Description, _ = content.TruncateRunes(item.Description, content.CardDescriptionRunes)
+	var truncated bool
+	item.Description, truncated = content.TruncateRunes(item.Description, content.CardDescriptionRunes)
+	item.Partial = item.Partial || item.Kind == "article" || len(item.ArticleBlocks) > 0 || len(item.Transcripts) > 0 || len(item.Images) > 1 || truncated
+	item.ArticleBlocks, item.Transcripts, item.PreviewText, item.SavedAt = nil, nil, "", 0
 	if len(item.Images) > 1 {
 		item.Images = item.Images[:1]
 	}

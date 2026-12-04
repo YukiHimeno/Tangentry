@@ -305,5 +305,6 @@ type IntegrationStatus struct {
 	ProtocolVersion string   `json:"protocolVersion"`
 	Endpoint        string   `json:"endpoint,omitempty"`
 	ConnectionFile  string   `json:"connectionFile,omitempty"`
+	BridgePath      string   `json:"bridgePath,omitempty"`
 	Scopes          []string `json:"scopes"`
 }

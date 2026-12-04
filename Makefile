@@ -7,9 +7,10 @@ SOURCE_DIR ?= src
 WEB_DIR := $(SOURCE_DIR)/web
 
 # Build prerequisites are developer-only; the resulting apps carry their runtime.
-# PLATFORMS lists MyGo targets; the macOS runtime needs an Apple silicon Mac,
+# PLATFORMS lists MyGo targets; macOS needs a matching architecture host,
 # while Windows and Linux runtimes and apps cross-build from any machine.
-PLATFORMS ?= darwin/arm64
+MAC_ARCH := $(shell go env GOHOSTARCH)
+PLATFORMS ?= darwin/$(MAC_ARCH)
 
 desktop-build:
 	cd $(WEB_DIR) && npm ci && npm run build
@@ -23,7 +24,7 @@ desktop-build-linux:
 	$(MAKE) desktop-build PLATFORMS=linux/amd64,linux/arm64
 
 desktop-build-all:
-	$(MAKE) desktop-build PLATFORMS=darwin/arm64,windows/amd64,windows/arm64,linux/amd64,linux/arm64
+	$(MAKE) desktop-build PLATFORMS=darwin/$(MAC_ARCH),windows/amd64,windows/arm64,linux/amd64,linux/arm64
 
 desktop:
 	cd $(WEB_DIR) && npm run build
@@ -36,7 +37,7 @@ dev: desktop
 # server is intentionally loopback-only and skips the sign-in page.
 dev-local:
 	@set -e; \
-	data="$(HOME)/Library/Application Support/Tangentry"; \
+	data="$(HOME)/Library/Application Support/OmarTangentry"; [ -d "$$data" ] || data="$(HOME)/Library/Application Support/Tangentry"; \
 	(cd $(SOURCE_DIR) && TANGENTRY_DEV_LOCAL=1 TANGENTRY_DATA="$$data" go run ./cmd/tangentry-server -addr 127.0.0.1:7380) & \
 	server_pid=$$!; \
 	trap 'kill $$server_pid 2>/dev/null || true' EXIT INT TERM; \

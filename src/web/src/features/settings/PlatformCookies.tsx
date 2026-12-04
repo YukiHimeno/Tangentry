@@ -67,7 +67,7 @@ export function PlatformCookies({ onChanged, active = true, initialPlatform }: {
       })}
     </div>
     <p className="field-hint">哪些平台参与推荐，在 <a href="/tools#discovery">发现与推荐</a> 中设置。</p>
-    <details className="settings-details accounts-login-help"><summary>服务端登录与隐私说明</summary><p>登录信息只保存在运行 Tangentry 的服务器上，敏感值不会在页面回显。服务端没有应用内浏览器，请在浏览器登录原站后导入对应平台 Cookie。</p><p>小宇宙可导入访问令牌。Google 登录受限时，请使用浏览器 Cookie 或 OAuth。</p></details>
+    <details className="settings-details accounts-login-help"><summary>服务端登录与隐私说明</summary><p>登录信息只保存在运行 OmarTangentry 的服务器上，敏感值不会在页面回显。服务端没有应用内浏览器，请在浏览器登录原站后导入对应平台 Cookie。</p><p>小宇宙可导入访问令牌。Google 登录受限时，请使用浏览器 Cookie 或 OAuth。</p></details>
   </div>
 }
 
@@ -218,7 +218,7 @@ function PlatformEditor({ platform, states, capabilities, active, onChanged, rel
             <li>选中 douyin.com 页面请求，在「请求标头」中复制 Cookie 的完整值。</li>
             <li>回到这里选择「配置」，粘贴到「Cookie 请求头」并保存。</li>
           </ol>
-          <p>Cookie 等同登录凭证，只复制 douyin.com 域的值并保存在运行 Tangentry 的服务器上。抖音可能要求页面验证或动态签名，手动 Cookie 不保证推荐接口可用。</p>
+          <p>Cookie 等同登录凭证，只复制 douyin.com 域的值并保存在运行 OmarTangentry 的服务器上。抖音可能要求页面验证或动态签名，手动 Cookie 不保证推荐接口可用。</p>
         </details>}
         {open && showManualEditor && <form id={'cookie-editor-' + platform.id} className="cookie-editor" onInput={event => {
           const target = event.target

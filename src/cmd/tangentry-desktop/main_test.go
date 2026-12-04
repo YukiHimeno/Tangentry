@@ -7,6 +7,30 @@ import (
 	"testing"
 )
 
+func TestLegacyUserDataDirPreservesPreRenameData(t *testing.T) {
+	root := t.TempDir()
+	legacy := filepath.Join(root, "Tangentry")
+	if err := os.MkdirAll(legacy, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(legacy, "tangentry.db"), []byte("db"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	current := filepath.Join(root, "OmarTangentry")
+	if err := os.MkdirAll(current, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got := legacyUserDataDir(current); got != legacy {
+		t.Fatalf("legacy data dir = %q, want %q", got, legacy)
+	}
+	if err := os.WriteFile(filepath.Join(current, "marker"), []byte("new"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := legacyUserDataDir(current); got != "" {
+		t.Fatalf("non-empty new data dir should win, got %q", got)
+	}
+}
+
 func TestFileCredentialKeyCreatesPrivateKey(t *testing.T) {
 	dataDir := t.TempDir()
 	key, err := fileCredentialKey(dataDir)

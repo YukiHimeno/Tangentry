@@ -93,7 +93,7 @@ export async function captureDisplayedElement(element: HTMLElement | null | unde
   const displaySurface = track.getSettings().displaySurface
   if (displaySurface && displaySurface !== 'browser') {
     stream.getTracks().forEach(item => item.stop())
-    throw new Error('请在截屏选择器中选择 Tangentry 当前标签页，窗口或整个屏幕无法准确裁出播放器。')
+    throw new Error('请在截屏选择器中选择 OmarTangentry 当前标签页，窗口或整个屏幕无法准确裁出播放器。')
   }
   const source = document.createElement('video')
   source.muted = true

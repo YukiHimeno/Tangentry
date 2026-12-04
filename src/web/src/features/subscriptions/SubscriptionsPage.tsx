@@ -104,7 +104,7 @@ export function SubscriptionsPage({ subscriptions: state, savedIDs, savingUnavai
             <header className="subscription-stream-header"><div className="subscription-stream-title"><h2>全部订阅</h2><p className="subscription-stream-meta"><span>还没有来源</span></p></div></header>
             <div className="subscription-onboarding-card">
               <h3>先保存一个想持续关注的来源</h3>
-              <p>粘贴创作者主页、频道或 RSS 地址，Tangentry 会识别来源并在这里汇总它们的最新内容。也可以在“管理来源”中导入 OPML。</p>
+              <p>粘贴创作者主页、频道或 RSS 地址，OmarTangentry 会识别来源并在这里汇总它们的最新内容。也可以在“管理来源”中导入 OPML。</p>
               <SubscriptionAddForm layout="inline" busy={busy} creating={state.pending?.kind === 'create'} inputRef={sourceInput} error={state.actionError} onCreate={create}/>
             </div>
           </section>

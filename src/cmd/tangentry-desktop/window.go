@@ -37,7 +37,7 @@ func (w *desktopWindows) Open() {
 		return
 	}
 	window := mygo.NewWindow(mygo.WindowOptions{
-		Title: "Tangentry", URL: w.address,
+		Title: "OmarTangentry", URL: w.address,
 		Width: 1280, Height: 850, MinWidth: 900, MinHeight: 600,
 		StateKey: "main", BackgroundColor: "#171717",
 		Page: mygo.PageOptions{TrustedOrigins: []string{w.origin}, PreloadScript: `document.addEventListener('DOMContentLoaded', () => document.documentElement.classList.add('tangentry-desktop'), {once:true});`},

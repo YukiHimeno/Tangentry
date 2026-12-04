@@ -1,0 +1,133 @@
+name: Desktop build
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    name: Build macOS ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: macos-15-intel
+            timeout: 360
+          - arch: arm64
+            runner: macos-15
+            timeout: 90
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: ${{ matrix.timeout }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.1'
+          cache: true
+          cache-dependency-path: src/go.sum
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.21.0'
+          cache: npm
+          cache-dependency-path: src/web/package-lock.json
+
+      - name: Install macOS desktop build tools
+        run: brew install ffmpeg whisper-cpp
+
+      - name: Build desktop package
+        run: make desktop-build PLATFORMS=darwin/${{ matrix.arch }}
+
+      - name: Collect macOS disk image
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ci-artifacts
+          shopt -s nullglob
+          dmgs=(build/darwin-${{ matrix.arch }}/*.dmg)
+          if (( ${#dmgs[@]} != 1 )); then
+            echo "::error::Expected exactly one macOS DMG, found ${#dmgs[@]}."
+            exit 1
+          fi
+          cp "${dmgs[0]}" ci-artifacts/
+
+      - name: Upload desktop package
+        uses: actions/upload-artifact@v4
+        with:
+          name: omartangentry-darwin-${{ matrix.arch }}-${{ github.sha }}
+          path: ci-artifacts/*
+          if-no-files-found: error
+          retention-days: 7
+
+  windows-gateway-test:
+    name: Verify Windows gateway safeguards
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.1'
+          cache: true
+          cache-dependency-path: src/go.sum
+      - name: Test gateway on Windows
+        working-directory: src
+        run: go test ./internal/agent/gateway ./internal/app -run TestWindows
+
+  windows:
+    name: Build Windows packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.1'
+          cache: true
+          cache-dependency-path: src/go.sum
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.21.0'
+          cache: npm
+          cache-dependency-path: src/web/package-lock.json
+
+      - name: Build Windows packages
+        run: make desktop-build-windows
+
+      - name: Pack Windows applications
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ci-artifacts
+          for target in windows-amd64 windows-arm64; do
+            staging="$(mktemp -d)"
+            for entry in OmarTangentry.exe icon.png licenses runtime; do
+              test -e "build/${target}/${entry}"
+              cp -R "build/${target}/${entry}" "${staging}/"
+            done
+            (cd "$staging" && zip -qr "$GITHUB_WORKSPACE/ci-artifacts/OmarTangentry-${target}.zip" .)
+            rm -rf "$staging"
+          done
+
+      - name: Upload desktop packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: omartangentry-windows-${{ github.sha }}
+          path: ci-artifacts/*
+          if-no-files-found: error
+          retention-days: 7

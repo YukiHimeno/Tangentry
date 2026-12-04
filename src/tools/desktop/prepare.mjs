@@ -25,8 +25,9 @@ const flag = process.argv.indexOf('--platform')
 const targets = (flag > 0 ? process.argv[flag + 1] : host).split(',').map(value => value.trim()).filter(Boolean)
 for (const target of targets) {
   const name = target.replace('/', '-')
-  if (name !== 'darwin-arm64' && !supportsPrebuilt(name)) throw new Error(`Unsupported desktop target: ${target}`)
-  if (name === 'darwin-arm64' && host !== 'darwin/arm64') throw new Error('The macOS runtime bundles Homebrew tools and needs an Apple silicon Mac.')
+  const macOS = name === 'darwin-arm64' || name === 'darwin-amd64'
+  if (!macOS && !supportsPrebuilt(name)) throw new Error(`Unsupported desktop target: ${target}`)
+  if (macOS && host !== target) throw new Error(`The ${target} runtime needs a matching macOS host with Homebrew tools.`)
 }
 
 await mkdir(cache, { recursive: true })
@@ -50,8 +51,16 @@ for (const target of targets) {
 
   let minimumSystemVersion
   await mkdir(lib, { recursive: true })
-  if (name === 'darwin-arm64') ({ minimumSystemVersion } = await bundleMacTools({ bin, lib, licenses }))
-  else await installPrebuiltTools(name, { bin, licenses, cache })
+  if (name.startsWith('darwin-')) {
+    const arch = target === 'darwin/amd64' ? 'x86_64' : 'arm64'
+    const bundled = await bundleMacTools({ bin, lib, licenses, arch })
+    minimumSystemVersion = bundled.minimumSystemVersion
+  } else await installPrebuiltTools(name, { bin, licenses, cache })
+
+  const [goos, goarch] = target.split('/')
+  execFileSync('go', ['build', '-trimpath', '-o', path.join(bin, `tangentry-mcp${exe}`), './cmd/tangentry-mcp'], {
+    cwd: root, env: { ...process.env, GOOS: goos, GOARCH: goarch, CGO_ENABLED: '0' }, stdio: 'inherit',
+  })
 
   await writeFile(path.join(runtime, 'manifest.json'), JSON.stringify({
     platform: name, minimumSystemVersion,

@@ -85,6 +85,27 @@ test('discovery topics use one manager for creating, renaming and deleting the a
   expect((await (await request.get('/api/discovery/topics')).json()).topics).not.toEqual(expect.arrayContaining([expect.objectContaining({ name: '人工智能' })]))
 })
 
+test('wechat stream searches recent hot keywords automatically', async ({ page }) => {
+  const searches: string[] = []
+  const suffix = '0123456789abcdef0123456789abcdef'
+  const entries = [
+    { item: { ...fixture, id: 'bilibili:BVhot000001', platformId: 'BVhot000001', title: '人工智能应用观察' }, source: 'bilibili', reason: '', carriedOver: false },
+    { item: { ...fixture, id: 'youtube:hotkeyword1', platform: 'youtube', platformId: 'hotkeyword1', title: '人工智能实践复盘', url: 'https://www.youtube.com/watch?v=hotkeyword1' }, source: 'youtube', reason: '', carriedOver: false },
+  ]
+  await page.route('**/api/discovery/batch**', route => route.fulfill({ json: { batchId: 'hot-keywords', reason: '', hasNextBatch: false, items: entries, sourceStatus: {} } }))
+  await page.route('**/api/discovery/wechat/search**', route => {
+    const keyword = new URL(route.request().url()).searchParams.get('q') ?? ''
+    searches.push(keyword)
+    return route.fulfill({ json: { items: [{ id: `wechat:${suffix}`, platform: 'wechat', platformId: suffix, kind: 'article', title: `热词结果：${keyword}`, url: 'https://mp.weixin.qq.com/s?__biz=test&mid=1&idx=1', author: '测试公众号', description: '热词搜索摘要' }], page: 1, total: 1, hasMore: false, sourceTitle: '搜狗微信搜索', query: keyword } })
+  })
+  await page.goto('/')
+  await page.locator('[data-platform="wechat"]').click()
+  await expect(page.getByText('近期关键热词', { exact: true })).toBeVisible()
+  await expect.poll(() => searches.join(',')).toBe('人工智能')
+  await expect(page.getByText('热词结果：人工智能')).toBeVisible()
+  await expect(page.getByText('近期热词搜索生成 1 条公众号推荐。')).toBeVisible()
+})
+
 test('reading notes save, edit, persist and delete with subtitle time without collecting or downloading', async ({ page, request }) => {
   await page.route('**/api/discovery/bilibili?**', route => route.fulfill({ json: { items: [fixture], page: 1, total: 1, hasMore: false, sourceTitle: fixture.author, query: fixture.platformId } }))
   const beforeJobs = (await (await request.get('/api/downloads')).json()).jobs
@@ -295,7 +316,10 @@ test('legacy settings hashes open their consolidated sections', async ({ page })
   await page.goto('/tools#data-backup')
   await expect(page.locator('#settings-backup')).toBeVisible()
   await page.goto('/tools#about')
-  await expect(page.locator('.settings-action-page').getByRole('heading', { name: '组件与更新', exact: true })).toBeVisible()
+  await expect(page.locator('.settings-action-page').getByRole('heading', { name: '关于', exact: true })).toBeVisible()
+  await expect(page).toHaveTitle(/OmarTangentry/)
+  await expect(page.getByRole('link', { name: '打开原版' })).toHaveAttribute('href', 'https://github.com/mu-zi-lee/Tangentry')
+  await expect(page.getByRole('link', { name: '打开 fork' })).toHaveAttribute('href', 'https://github.com/YukiHimeno/Tangentry')
 })
 
 test('inactive transcription settings stop model polling and resume when reopened', async ({ page }) => {

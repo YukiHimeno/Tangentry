@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -229,8 +230,23 @@ func (s *BatchService) Create(ctx context.Context, request BatchRequest) (BatchR
 		fetch  func(context.Context) (Feed, error)
 	}
 	tasks := make([]initialSourceTask, 0, len(s.sources)+1)
-	if s.subscriptions != nil && (request.Source == "" || request.Source == "subscriptions") {
-		tasks = append(tasks, initialSourceTask{source: "subscriptions", fetch: s.subscriptions})
+	if s.subscriptions != nil && (request.Source == "" || request.Source == "subscriptions" || request.Source == "wechat") {
+		fetch := s.subscriptions
+		if request.Source == "wechat" {
+			fetch = func(ctx context.Context) (Feed, error) {
+				feed, err := s.subscriptions(ctx)
+				if err != nil {
+					return Feed{}, err
+				}
+				feed.Items = filterCandidates(feed.Items, func(item content.Item) bool {
+					u, err := url.Parse(item.URL)
+					return err == nil && strings.EqualFold(u.Hostname(), "mp.weixin.qq.com")
+				})
+				feed.Total = len(feed.Items)
+				return feed, nil
+			}
+		}
+		tasks = append(tasks, initialSourceTask{source: "subscriptions", fetch: fetch})
 	}
 	platformSources := make([]string, 0, len(s.sources))
 	for _, source := range s.sources {
@@ -914,7 +930,7 @@ func validateBatchRequest(request *BatchRequest) error {
 	if request.View == "topic" && strings.TrimSpace(request.Topic) == "" {
 		return ErrInvalidBatch
 	}
-	if request.Source != "" && request.Source != "subscriptions" && !RecommendationPlatform(request.Source) {
+	if request.Source != "" && request.Source != "subscriptions" && request.Source != "wechat" && !RecommendationPlatform(request.Source) {
 		return ErrInvalidBatch
 	}
 	if len(request.UnreadIDs) > 100 {

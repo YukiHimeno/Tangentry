@@ -41,8 +41,10 @@ function readLegacy(): HistoryEntry[] {
 
 // The server keeps the same bounded snapshot; mirror it for the optimistic list.
 function snapshot(item: ContentItem): ContentItem {
-  const { articleBlocks: _blocks, partial: _partial, ...card } = item
-  return { ...card, description: item.description?.slice(0, 1200), images: item.images?.slice(0, 1) }
+  const { articleBlocks: _blocks, ...card } = item
+  const description = Array.from(item.description ?? '')
+  const partial = Boolean(item.partial || item.kind === 'article' || item.articleBlocks?.length || (item.images?.length ?? 0) > 1 || description.length > 1200)
+  return { ...card, partial, description: description.slice(0, 1200).join(''), images: item.images?.slice(0, 1) }
 }
 
 export function useViewingHistory() {
@@ -81,7 +83,7 @@ export function useViewingHistory() {
       const channel = new BroadcastChannel(channelName)
       channel.postMessage('changed')
       channel.close()
-    }, () => setError('历史记录未能保存，请确认 Tangentry 仍在运行。'))
+    }, () => setError('历史记录未能保存，请确认 OmarTangentry 仍在运行。'))
   }, [])
   const record = useCallback((item: ContentItem) => {
     const entry = { item: snapshot(item), openedAt: Date.now() }

@@ -95,7 +95,7 @@ func (s *ExportService) Export(ctx context.Context, input ExportInput) (ExportRe
 func archiveNotes(ctx context.Context, entries []ExportEntry, selection ExportInput, at time.Time) (ExportResult, error) {
 	archive := newExportArchive()
 	var index strings.Builder
-	index.WriteString("# Tangentry 笔记\n\n")
+	index.WriteString("# OmarTangentry 笔记\n\n")
 	fmt.Fprintf(&index, "共 %d 条已保存笔记。时间使用 UTC；筛选条件和完整关联数据见 tangentry-notes.json。\n\n", len(entries))
 	index.WriteString("[按来源查看笔记](SOURCES.md) · [按标签查看笔记](TAGS.md)\n\n")
 	seen := map[string]bool{}
@@ -221,5 +221,5 @@ func archiveNotes(ctx context.Context, entries []ExportEntry, selection ExportIn
 	if err != nil {
 		return ExportResult{}, err
 	}
-	return ExportResult{Data: data, Filename: "Tangentry-notes-" + at.Format("20060102-150405") + ".zip", Count: len(entries)}, nil
+	return ExportResult{Data: data, Filename: "OmarTangentry-notes-" + at.Format("20060102-150405") + ".zip", Count: len(entries)}, nil
 }

@@ -94,7 +94,7 @@ export function Sidebar({
           title="返回发现页顶部"
           onClick={event => onHome(event.detail !== 0 && !matchMedia('(prefers-reduced-motion: reduce)').matches)}
         >
-          <BrandMark/><span className="brand-name">Tangentry</span>
+          <BrandMark/><span className="brand-name">OmarTangentry</span>
         </Button>
       </div>
 

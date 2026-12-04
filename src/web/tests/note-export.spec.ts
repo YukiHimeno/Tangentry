@@ -6,7 +6,7 @@ import type { ReadingNote } from '../src/shared/api/types'
 // Validate the browser's actual downloaded archive independently with Python's
 // ZIP/CRC/UTF-8 reader; no client implementation or additional ZIP dependency.
 async function inspect(download: Download) {
-  expect(download.suggestedFilename()).toMatch(/^Tangentry-notes-\d{8}-\d{6}\.zip$/)
+  expect(download.suggestedFilename()).toMatch(/^OmarTangentry-notes-\d{8}-\d{6}\.zip$/)
   const path = await download.path()
   expect(path).toBeTruthy()
   return JSON.parse(execFileSync('python3', ['-c', `

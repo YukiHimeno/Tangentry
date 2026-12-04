@@ -115,7 +115,7 @@ export function useThemeSwitch() {
       apply()
       return
     }
-    if (!document.startViewTransition || event.detail === 0 || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (!document.startViewTransition || event.detail === 0 || document.documentElement.dataset.motion === 'reduced' || matchMedia('(prefers-reduced-motion: reduce)').matches) {
       apply()
       return
     }

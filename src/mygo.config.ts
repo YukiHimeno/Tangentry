@@ -6,7 +6,8 @@ const configRoot = dirname(fileURLToPath(import.meta.url))
 
 // tools/desktop/prepare.mjs writes each platform's runtime to
 // resources/<os>-<arch>/runtime, which MyGo ships to that platform only.
-const macRuntime = join(configRoot, 'resources/darwin-arm64/runtime/manifest.json')
+const macArch = process.arch === 'x64' ? 'amd64' : process.arch
+const macRuntime = join(configRoot, `resources/darwin-${macArch}/runtime/manifest.json`)
 const minimumSystemVersion = existsSync(macRuntime)
   ? JSON.parse(readFileSync(macRuntime, 'utf8')).minimumSystemVersion
   : undefined
@@ -15,7 +16,7 @@ const updatePublicKeyPath = join(configRoot, 'updater/mygo-update.pub')
 const updatePublicKey = existsSync(updatePublicKeyPath) ? readFileSync(updatePublicKeyPath, 'utf8').trim() : ''
 
 export default {
-  name: qa ? 'Tangentry QA' : 'Tangentry',
+  name: qa ? 'OmarTangentry QA' : 'OmarTangentry',
   identifier: qa ? 'dev.tangentry.qa' : 'dev.tangentry.desktop',
   version: process.env.TANGENTRY_VERSION || '0.0.3.6',
   main: './cmd/tangentry-desktop',
@@ -23,7 +24,7 @@ export default {
   frontendDist: './web/dist',
   resources: ['../docs/licenses'],
   ...(updatePublicKey
-    ? { updates: { publicKey: updatePublicKey, github: 'mu-zi-lee/Tangentry' } }
+    ? { updates: { publicKey: updatePublicKey, github: 'YukiHimeno/Tangentry' } }
     : {}),
   macos: {
     ...(minimumSystemVersion ? { minimumSystemVersion } : {}),

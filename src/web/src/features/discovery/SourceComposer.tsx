@@ -8,6 +8,7 @@ import { discoverySources, type DiscoverySource } from './sources'
 
 export function detectSource(value: string): DiscoverySource | null {
   const text = value.trim()
+  try { if (new URL(text).hostname.toLowerCase() === 'mp.weixin.qq.com') return 'wechat' } catch { /* Not a URL. */ }
   if (isPaperQuery(text)) return 'paper'
   if (/youtube\.com|youtu\.be/i.test(text)) return 'youtube'
   if (/xiaohongshu\.com|xhslink\.com/i.test(text)) return 'xiaohongshu'
@@ -38,6 +39,6 @@ export function SourceComposer({ source, onSource, draft, onDraft, loading, inpu
       if (detected && detected !== source) onSource(detected)
       onDraft(next)
     }} required maxLength={2048}/></label><Button variant="primary" type="submit" className="button button-primary" disabled={loading || !draft.trim()}>{loading ? <LoaderCircle size={16} className="spin"/> : <ArrowRight size={16}/>}<span>{loading ? '正在获取' : '获取内容'}</span></Button></form>
-    <div className="source-composer-footer"><span>{selected.description}</span>{source === 'pdf' && <span className="source-import"><FileUp size={15}/><PDFImport onImported={onImported}/></span>}</div>
+    <div className="source-composer-footer"><span>{selected.description}{source === 'wechat' && <>。订阅更新请在<a href="/subscriptions">订阅</a>中添加第三方公众号 RSS / Atom 地址；文章链接只能导入单篇。</>}</span>{source === 'pdf' && <span className="source-import"><FileUp size={15}/><PDFImport onImported={onImported}/></span>}</div>
   </section>
 }

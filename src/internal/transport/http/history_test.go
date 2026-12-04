@@ -68,6 +68,19 @@ func TestLibraryAndHistoryHTTP(t *testing.T) {
 	if w := send("GET", "/api/history/viewing", ""); !strings.Contains(w.Body.String(), `"openedAt":1000`) {
 		t.Fatal("viewing list", w.Body.String())
 	}
+	articleEntry, _ := json.Marshal(map[string]any{"entries": []any{map[string]any{"item": article, "openedAt": 1001}}})
+	if w := send("POST", "/api/history/viewing", string(articleEntry)); w.Code != 200 {
+		t.Fatal("record article", w.Code, w.Body.String())
+	}
+	if w := send("GET", "/api/history/viewing", ""); !strings.Contains(w.Body.String(), `"partial":true`) || strings.Contains(w.Body.String(), "正文段落") {
+		t.Fatal("article snapshot must be partial", w.Body.String())
+	}
+	if err := store.RecordViewing(context.Background(), []history.Entry{{Item: article, OpenedAt: 1002, OpenCount: 1}}, history.MaxViewing); err != nil {
+		t.Fatal(err)
+	}
+	if w := send("GET", "/api/history/viewing", ""); !strings.Contains(w.Body.String(), `"partial":true`) {
+		t.Fatal("legacy article history must be partial", w.Body.String())
+	}
 	if w := send("DELETE", "/api/history/viewing/"+video.ID, ""); w.Code != 204 {
 		t.Fatal("remove", w.Code)
 	}

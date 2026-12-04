@@ -12,7 +12,7 @@ async function downloadNotes(selection: Selection, signal: AbortSignal): Promise
   if (!response.headers.get('Content-Type')?.startsWith('application/zip') || !Number.isInteger(count) || count < 1 || count > 10_000) throw new APIError('收到的导出文件不完整，请重新导出。', 'invalid_note_export', 502)
   const blob = await response.blob()
   if (signal.aborted) throw new DOMException('Aborted', 'AbortError')
-  const filename = /Tangentry-notes-\d{8}-\d{6}\.zip/.exec(response.headers.get('Content-Disposition') ?? '')?.[0]
+  const filename = /OmarTangentry-notes-\d{8}-\d{6}\.zip/.exec(response.headers.get('Content-Disposition') ?? '')?.[0]
   if (!filename || !blob.size) throw new APIError('收到的导出文件不完整，请重新导出。', 'invalid_note_export', 502)
   saveFile(blob, filename)
   return count

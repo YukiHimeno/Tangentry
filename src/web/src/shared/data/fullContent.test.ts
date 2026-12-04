@@ -45,6 +45,27 @@ test.each(['library', 'recommendations', 'subscription-inbox'])('rejects another
   expect(fetch).toHaveBeenCalledTimes(['library', 'recommendations', 'subscription-inbox'].indexOf(source) + 1)
 })
 
+test('wechat history prefers saved content and otherwise refetches its original link', async () => {
+  const history = { ...item, id: 'rss:old', platform: 'rss', platformId: 'old', url: 'https://mp.weixin.qq.com/s?__biz=abc&mid=1&idx=1&scene=2' }
+  const restored = { ...history, id: 'rss:new', platformId: 'new', partial: false, articleBlocks: [{ kind: 'image', url: 'https://example.com/image' }] }
+  const fetch = vi.fn((url: string) => Promise.resolve(url.includes('/library/') ? new Response('{}', { status: 404 }) : Response.json({ items: [restored] })))
+  vi.stubGlobal('fetch', fetch)
+  expect(await readFullContent(history)).toEqual({ ...restored, id: history.id, platformId: history.platformId })
+  expect(fetch.mock.calls[1][0]).toBe('/api/discovery/wechat?q=' + encodeURIComponent(history.url))
+  fetch.mockClear()
+  fetch.mockImplementation(() => Promise.resolve(Response.json({ ...history, partial: false })))
+  expect((await readFullContent(history)).partial).toBe(false)
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+test('wechat search summaries do not pretend to refetch full text', async () => {
+  const summary = { ...item, id: 'wechat:' + 'a'.repeat(32), platform: 'wechat', platformId: 'a'.repeat(32), url: 'https://weixin.sogou.com/link?url=abc' }
+  const fetch = vi.fn(() => Promise.resolve(new Response('{}', { status: 404 })))
+  vi.stubGlobal('fetch', fetch)
+  await expect(readFullContent(summary)).rejects.toThrow('只有摘要')
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+
 test('returns a complete saved copy without reading recommendations', async () => {
   const fetch = vi.fn(() => Promise.resolve(Response.json(full)))
   vi.stubGlobal('fetch', fetch)

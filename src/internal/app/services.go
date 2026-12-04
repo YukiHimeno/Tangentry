@@ -1,6 +1,8 @@
 package app
 
 import (
+	articleadapter "tangentry/internal/adapters/articles"
+	wechatsearch "tangentry/internal/adapters/platforms/wechat"
 	"tangentry/internal/config"
 )
 
@@ -34,6 +36,6 @@ func newServices(dataDir string, configuration config.Config, option Options) (_
 	startBackgroundServices(features, runtime.backup)
 	return &services{
 		runtime: runtime, adapters: runtime.platforms, features: features,
-		imports: contentImporter{platforms: runtime.platforms.imports, records: runtime.repositories.xiaohongshu, documents: runtime.documents, papers: runtime.platforms.network.papers},
+		imports: contentImporter{platforms: runtime.platforms.imports, records: runtime.repositories.xiaohongshu, documents: runtime.documents, papers: runtime.platforms.network.papers, wechat: &articleadapter.Extractor{HTTP: runtime.platforms.network.public}, wechatSearch: &wechatsearch.Client{HTTP: runtime.platforms.network.public}},
 	}, started, nil
 }

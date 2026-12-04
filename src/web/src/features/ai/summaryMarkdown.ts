@@ -48,7 +48,7 @@ export function summaryMarkdown(result: SummaryResult, source: SummarySource, re
   const heading = source.title?.trim().replace(/\s+/g, ' ') || 'AI 摘要'
   const lines = [`# ${text(heading)}`, '', `内容标识：${text(source.contentId)}`, '']
   if (url) lines.push(`[原内容](<${url.href}>)`, '')
-  lines.push(`[在 Tangentry 查看](<${reader.href}>)`, '', '## 概述', '', text(result.overview), '', '## 要点', '')
+  lines.push(`[在 OmarTangentry 查看](<${reader.href}>)`, '', '## 概述', '', text(result.overview), '', '## 要点', '')
   const used = new Set<number>()
   for (const [index, point] of result.points.entries()) {
     if (!point.text?.trim() || !point.indices.length || new Set(point.indices).size !== point.indices.length ||
@@ -91,7 +91,7 @@ function summaryDocumentMarkdown(result: SummaryResult, source: SummarySource, r
   const heading = source.title?.trim().replace(/\s+/g, ' ') || 'AI 摘要'
   const lines = [`# ${text(heading)}`, '', `内容标识：${text(source.contentId)}`, '']
   if (url) lines.push(`[原内容](<${url.href}>)`, '')
-  lines.push(`[在 Tangentry 查看](<${reader.href}>)`, '', '## Topic 主题地图', '')
+  lines.push(`[在 OmarTangentry 查看](<${reader.href}>)`, '', '## Topic 主题地图', '')
   if (result.document?.topic?.trim()) lines.push(text(result.document.topic.trim()), '')
   const used = new Set<string>()
   const renderEvidence = (evidence: SummaryEvidence[], indent: string) => {

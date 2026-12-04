@@ -11,7 +11,7 @@ export const defaultCardAppearance: CardAppearance = { width: 248, coverHeight: 
 const key = 'tangentry.card-appearance.v1'
 const densities: Record<CardDensity, { gap: string; pad: string }> = { compact: { gap: '10px', pad: '9px 11px' }, comfortable: { gap: '18px', pad: '12px 14px' }, spacious: { gap: '26px', pad: '16px 18px' } }
 const titles: Record<CardTitleSize, string> = { small: '13px', medium: '14px', large: '15.5px' }
-const corners: Record<CardCorners, string> = { square: '3px', soft: '12px', round: '20px' }
+const corners: Record<CardCorners, string> = { square: '0px', soft: '3px', round: '20px' }
 
 function valid(value: unknown): CardAppearance {
   const raw = (value && typeof value === 'object' ? value : {}) as Partial<CardAppearance>

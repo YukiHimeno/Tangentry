@@ -12,5 +12,18 @@
 }
 :where(pre, code, .article-block-code) { font-family: var(--font-mono); }
 
+.theme-style-fieldset { border: 0; margin: 0; padding: 12px; min-width: 0; }
+.theme-style-fieldset legend { padding: 0; font-size: 13px; font-weight: 600; }
+.theme-style-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+.theme-style-choice { position: relative; cursor: pointer; }
+.theme-style-choice input { position: absolute; opacity: 0; }
+.theme-style-choice > span { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 4px; border: 1px solid var(--line); border-radius: var(--radius); font-size: 12px; }
+.theme-style-choice input:checked + span { background: var(--accent-soft); color: var(--accent-ink); border-color: var(--accent); }
+.theme-style-choice input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.theme-style-dots { display: flex; gap: 4px; }
+.theme-style-dots i { width: 10px; height: 10px; border-radius: 50%; }
+
+html[data-motion='reduced'] *, html[data-motion='reduced'] *::before, html[data-motion='reduced'] *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
+
 html.tangentry-desktop, .tangentry-desktop body { scrollbar-width: none; }
 .tangentry-desktop::-webkit-scrollbar, .tangentry-desktop body::-webkit-scrollbar { display: none; }

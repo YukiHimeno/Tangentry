@@ -39,6 +39,7 @@ func httpDiscoveryDependencies(s *services, adapters httpAdapterBundle) httptran
 		Search: discovery.NewService(p.creators), UnifiedSearch: search, BilibiliBrowser: adapters.bilibiliBrowser,
 		RecommendationConfig: s.features.api.preferences, RecommendationQueue: s.features.recommendations.queue,
 		RecommendationPage: s.features.recommendations.Page, Imports: s.imports.importSource,
+		WechatSearch: s.imports.searchWechat,
 		LinuxdoPosts: func(ctx context.Context, id string, postIDs []int64) (content.Discussion, error) {
 			return s.adapters.discovery.forum.TopicPosts(ctx, id, postIDs)
 		},

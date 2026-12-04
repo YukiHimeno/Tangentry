@@ -60,7 +60,7 @@
 .settings-task-switcher,.settings-choice-row { display:inline-flex; max-width:100%; flex-wrap:wrap; gap:2px; padding:3px; border:0; border-radius:9px; background:var(--surface); }
 .settings-task-switcher { margin-top:22px; }
 .settings-task-switcher button,.settings-choice-row button { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:30px; padding:0 12px; border-radius:7px; color:var(--muted); font-size:12.5px; font-weight:500; }
-.settings-task-switcher button.active,.settings-choice-row button.active { background:var(--card); color:var(--ink); font-weight:600; box-shadow:var(--shadow-sm); }
+.settings-task-switcher button.active,.settings-choice-row button.active { background:var(--accent-soft); color:var(--accent-ink); font-weight:600; }
 .settings-system .button,.settings-system .ui-button-secondary,.settings-system .ui-button-primary { min-height:34px; padding:0 13px; font-size:13px; box-shadow:none; }
 .settings-system .text-button { min-height:28px; padding:0 6px; font-size:12px; }
 .settings-system .field-hint { font-size:12.5px; }

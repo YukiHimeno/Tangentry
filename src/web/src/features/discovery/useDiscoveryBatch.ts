@@ -111,7 +111,7 @@ export function restoreDiscoveryBatchSession(session: DiscoveryBatchSession | nu
 const sourceLabels: Record<string, string> = {
   subscriptions: '我的订阅', bilibili: 'B站推荐', youtube: 'YouTube 推荐',
   xiaohongshu: '小红书推荐', linuxdo: 'Linux.do 推荐', xiaoyuzhou: '小宇宙发现', douyin: '抖音推荐',
-  huggingface: 'HF 每日论文',
+  huggingface: 'HF 每日论文', wechat: '搜狗微信 · 热词',
 }
 
 const discoverySession = createDiscoveryBatchSession(defaultDiscoveryBatchOptions, randomSeed())

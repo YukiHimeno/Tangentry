@@ -322,7 +322,7 @@ const platformMediaGuardScript = `(function(){
   if (typeof prototype.play === 'function') {
     prototype.play = function() {
       mute(this);
-      return Promise.reject(new Error('Tangentry hidden platform media playback is disabled'));
+      return Promise.reject(new Error('OmarTangentry hidden platform media playback is disabled'));
     };
   }
   const srcObject=Object.getOwnPropertyDescriptor(prototype,'srcObject');
@@ -2086,7 +2086,7 @@ func createPlatformPageWindow(session *platformPageSession) (platformSessionWind
 	x, y := platformPageWindowPosition(mygo.Screen.Displays(), platformPageWindowWidth, platformPageWindowHeight)
 	planned := mygo.Rectangle{X: x, Y: y, Width: platformPageWindowWidth, Height: platformPageWindowHeight}
 	window := mygo.NewWindow(mygo.WindowOptions{
-		Title: "Tangentry 平台请求", X: x, Y: y,
+		Title: "OmarTangentry 平台请求", X: x, Y: y,
 		Width: platformPageWindowWidth, Height: platformPageWindowHeight, MinWidth: 640, MinHeight: 480,
 		Frameless: true, Transparent: true, Panel: true,
 		DisableResize: true, DisableMove: true, DisableMinimize: true, DisableMaximize: true,
