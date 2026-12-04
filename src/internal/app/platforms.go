@@ -111,7 +111,7 @@ func newPlatforms(dataDir string, configuration config.Config, toolkit *tools.To
 	paperClient := &paperadapter.Client{HTTP: public, UserAgent: "Tangentry/0.1 (paper reader)"}
 	youtubeClient := youtube.New(public)
 	youtubeClient.SetChannelFallback(toolkit.YouTubeChannelFeed)
-	zhihuClient := &zhihu.Client{HTTP: public}
+	zhihuClient := &zhihu.Client{HTTP: public, Cookie: cookieFor(cookies, "zhihu"), UserAgent: userAgentFor(cookies, "zhihu")}
 	douyinClient := &douyin.Client{HTTP: public, Cookie: cookieFor(cookies, "douyin"), UserAgent: userAgentFor(cookies, "douyin"), Page: option.PlatformPageFetcher}
 	toolkit.SetDouyinPlaybackResolver(func(ctx context.Context, id string) (playback.Source, error) {
 		media, err := douyinClient.ResolveVideoMedia(ctx, id)

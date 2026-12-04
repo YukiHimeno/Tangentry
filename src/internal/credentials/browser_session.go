@@ -11,6 +11,9 @@ import (
 // normalized. In particular, tracking and unrelated account cookies are not
 // copied from the WebView's full cookie jar into the credential store.
 var browserCookieNames = map[string]map[string]bool{
+	"zhihu": {
+		"z_c0": true, "_xsrf": true, "d_c0": true, "__zse_ck": true, "_zap": true,
+	},
 	"bilibili": {
 		"SESSDATA": true, "bili_jct": true, "DedeUserID": true, "DedeUserID__ckMd5": true,
 		"buvid3": true, "buvid4": true, "buvid_fp": true, "b_nut": true, "sid": true,
@@ -42,6 +45,8 @@ var browserCookieNames = map[string]map[string]bool{
 // The returned saver is revision-bound and never exposes the persisted jar.
 func (s *Store) PrepareBrowserLogin(platform string) func([]*http.Cookie, string) error {
 	switch platform {
+	case "zhihu":
+		return s.PrepareZhihuBrowserLogin()
 	case "bilibili":
 		return s.PrepareBilibiliBrowserLogin()
 	case "linuxdo":
@@ -168,6 +173,24 @@ func (s *Store) PrepareDouyinBrowserLogin() func([]*http.Cookie, string) error {
 			return ErrChanged
 		}
 		return s.persistCredentialLocked("douyin", entry{Jar: jar, UserAgent: userAgent, UpdatedAt: time.Now().Unix()})
+	}
+}
+
+func (s *Store) PrepareZhihuBrowserLogin() func([]*http.Cookie, string) error {
+	s.mu.RLock()
+	revision := s.revisions["zhihu"]
+	s.mu.RUnlock()
+	return func(cookies []*http.Cookie, userAgent string) error {
+		jar, err := browserJar("zhihu", cookies, userAgent)
+		if err != nil || !browserJarHas(jar, "z_c0") {
+			return ErrInvalid
+		}
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.revisions["zhihu"] != revision {
+			return ErrChanged
+		}
+		return s.persistCredentialLocked("zhihu", entry{Jar: jar, UserAgent: userAgent, UpdatedAt: time.Now().Unix()})
 	}
 }
 

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"tangentry/internal/credentials"
 	"tangentry/internal/discovery"
 )
 
@@ -62,6 +63,78 @@ func TestRecommendationsMergesPublicFeeds(t *testing.T) {
 	last := feed.Items[2]
 	if last.ID != "zhihu:question:2111844258558890741" || last.ReplyCount != 482 || last.URL != "https://www.zhihu.com/question/2111844258558890741" {
 		t.Fatalf("unexpected hot item: %+v", last)
+	}
+}
+
+func TestRecommendationsUseSavedCredentialsAndLogout(t *testing.T) {
+	store, err := credentials.Open(t.TempDir(), "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stale := store.PrepareBrowserLogin("zhihu")
+	save := store.PrepareBrowserLogin("zhihu")
+	cookies := []*http.Cookie{
+		{Name: "z_c0", Value: "session", Domain: ".zhihu.com", Path: "/", Secure: true},
+		{Name: "other", Value: "discard", Domain: ".zhihu.com", Path: "/", Secure: true},
+	}
+	if err := save(cookies[1:], "browser fixture"); !errors.Is(err, credentials.ErrInvalid) {
+		t.Fatalf("login without session: %v", err)
+	}
+	if err := save(cookies, "browser fixture"); err != nil {
+		t.Fatal(err)
+	}
+	if got := store.Header("zhihu", "https://api.zhihu.com.evil.example/"); got != "" {
+		t.Fatal("credential escaped its domain")
+	}
+	if err := stale(cookies, "browser fixture"); !errors.Is(err, credentials.ErrChanged) {
+		t.Fatalf("stale login: %v", err)
+	}
+	configured := false
+	for _, state := range store.States() {
+		if state.Platform == "zhihu" {
+			configured = state.Configured
+		}
+	}
+	if !configured {
+		t.Fatal("missing account state")
+	}
+	wantCookie, wantUA := "z_c0=session", "browser fixture"
+	client := fixtureClient(func(request *http.Request) (*http.Response, error) {
+		if got := request.Header.Get("Cookie"); got != wantCookie {
+			t.Errorf("cookie = %q, want %q", got, wantCookie)
+		}
+		if got := request.Header.Get("User-Agent"); got != wantUA {
+			t.Errorf("user agent = %q, want %q", got, wantUA)
+		}
+		return fixtureResponse(http.StatusOK, `{"data":[]}`), nil
+	})
+	client.Cookie = func(raw string) string { return store.Header("zhihu", raw) }
+	client.UserAgent = func(string) string { return store.UserAgent("zhihu") }
+	if _, err := client.Recommendations(context.Background(), 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Save("zhihu", "header", "z_c0=imported"); err != nil {
+		t.Fatal(err)
+	}
+	wantCookie, wantUA = "z_c0=imported", userAgent
+	if _, err := client.Recommendations(context.Background(), 1); err != nil {
+		t.Fatal(err)
+	}
+	pending := store.PrepareBrowserLogin("zhihu")
+	if err := store.Clear("zhihu"); err != nil {
+		t.Fatal(err)
+	}
+	if err := pending(cookies, "browser fixture"); !errors.Is(err, credentials.ErrChanged) {
+		t.Fatalf("login after logout: %v", err)
+	}
+	wantCookie, wantUA = "", userAgent
+	if _, err := client.Recommendations(context.Background(), 1); err != nil {
+		t.Fatal(err)
+	}
+	for _, state := range store.States() {
+		if state.Platform == "zhihu" && state.Configured {
+			t.Fatal("logout left account configured")
+		}
 	}
 }
 

@@ -32,6 +32,9 @@ func TestPlatformLoginURLAllowlist(t *testing.T) {
 		{"youtube", "https://accounts.google.com/signin", true},
 		{"youtube", "https://www.youtube.com/", true},
 		{"youtube", "https://mail.google.com/", false},
+		{"zhihu", "https://www.zhihu.com/signin", true},
+		{"zhihu", "https://www.zhihu.com.evil.example/", false},
+		{"zhihu", "http://www.zhihu.com/", false},
 	}
 	for _, test := range tests {
 		t.Run(test.platform+"/"+test.url, func(t *testing.T) {
@@ -56,7 +59,7 @@ func TestBilibiliLoginOpensH5PageAndAllowsOfficialRedirect(t *testing.T) {
 }
 
 func TestPlatformLoginOriginsAndCookieDomains(t *testing.T) {
-	for _, platform := range []string{"bilibili", "linuxdo", "douyin", "xiaohongshu", "youtube"} {
+	for _, platform := range []string{"bilibili", "linuxdo", "douyin", "xiaohongshu", "youtube", "zhihu"} {
 		if origin, ok := platformLoginOrigin(platform); !ok || !strings.HasPrefix(origin, "https://") {
 			t.Fatalf("origin unavailable for %s: %q", platform, origin)
 		}

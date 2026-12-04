@@ -50,7 +50,7 @@ export async function selectDesktopPath(kind: DesktopPathKind, current: string) 
   })
 }
 
-export type PlatformWebView = 'linuxdo' | 'douyin' | 'bilibili' | 'xiaohongshu' | 'youtube'
+export type PlatformWebView = 'linuxdo' | 'douyin' | 'bilibili' | 'xiaohongshu' | 'youtube' | 'zhihu'
 
 /** Ask the desktop shell to open the restricted, platform-specific login window. */
 export async function openDesktopPlatformLogin(platform: PlatformWebView) {

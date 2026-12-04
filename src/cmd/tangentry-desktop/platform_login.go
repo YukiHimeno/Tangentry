@@ -150,6 +150,8 @@ func (b *platformLoginBridge) Complete(ctx context.Context) error {
 
 func platformLoginOrigin(platform string) (string, bool) {
 	switch platform {
+	case "zhihu":
+		return "https://www.zhihu.com/signin", true
 	case "bilibili":
 		return "https://passport.bilibili.com/h5-app/passport/login", true
 	case "linuxdo":
@@ -167,6 +169,8 @@ func platformLoginOrigin(platform string) (string, bool) {
 
 func platformLoginCookieDomains(platform string) []string {
 	switch platform {
+	case "zhihu":
+		return []string{"zhihu.com"}
 	case "bilibili":
 		return []string{"bilibili.com"}
 	case "linuxdo":
@@ -186,11 +190,14 @@ func platformLoginTitle(platform string) string {
 	if platform == "linuxdo" {
 		return "Linux.do 登录"
 	}
-	labels := map[string]string{"douyin": "抖音登录", "bilibili": "B站登录", "xiaohongshu": "小红书登录", "youtube": "YouTube 登录"}
+	labels := map[string]string{"douyin": "抖音登录", "bilibili": "B站登录", "xiaohongshu": "小红书登录", "youtube": "YouTube 登录", "zhihu": "知乎登录"}
 	return labels[platform]
 }
 
 func platformLoginTrustedOrigins(platform string) []string {
+	if platform == "zhihu" {
+		return []string{"https://www.zhihu.com", "https://zhihu.com", "https://account.zhihu.com"}
+	}
 	if platform == "linuxdo" {
 		return []string{"https://linux.do", "https://www.linux.do", "https://challenges.cloudflare.com", "https://turnstile.cloudflare.com", "https://static.cloudflareinsights.com"}
 	}
@@ -222,6 +229,8 @@ func platformLoginURLAllowed(rawURL, platform string) bool {
 		return host == "linux.do" || host == "www.linux.do"
 	}
 	switch platform {
+	case "zhihu":
+		return host == "zhihu.com" || host == "www.zhihu.com" || host == "account.zhihu.com"
 	case "douyin":
 		return host == "douyin.com" || host == "www.douyin.com" || host == "passport.douyin.com" || host == "www.iesdouyin.com" || host == "aweme.snssdk.com"
 	case "bilibili":

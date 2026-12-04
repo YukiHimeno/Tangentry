@@ -1,5 +1,5 @@
-// Package zhihu reads Zhihu's public recommendation and hot-list APIs.
-// It deliberately stays read-only and does not require a login.
+// Package zhihu reads Zhihu's recommendation and hot-list APIs.
+// It stays read-only and can use optional browser credentials.
 package zhihu
 
 import (
@@ -30,12 +30,13 @@ var htmlTag = regexp.MustCompile(`<[^>]{1,80}>`)
 var questionPath = regexp.MustCompile(`^/question/([1-9][0-9]{0,19})/?$`)
 
 type Client struct {
-	HTTP *http.Client
+	HTTP      *http.Client
+	Cookie    func(string) string
+	UserAgent func(string) string
 }
 
-// Recommendations merges the public answer/article recommendation feed with
-// the current hot-list questions. Both endpoints are anonymous; either one
-// failing still leaves the other usable.
+// Recommendations merges the answer/article recommendation feed with the
+// current hot-list questions. Either endpoint can fail without losing the other.
 func (c *Client) Recommendations(ctx context.Context, page int) (discovery.Feed, error) {
 	if page < 1 || page > 10000 {
 		return discovery.Feed{}, discovery.ErrInvalidQuery
@@ -104,6 +105,16 @@ func (c *Client) read(ctx context.Context, endpoint string) ([]byte, error) {
 		return nil, discovery.ErrUnavailable
 	}
 	req.Header.Set("User-Agent", userAgent)
+	if c.Cookie != nil {
+		if cookie := c.Cookie(endpoint); cookie != "" {
+			req.Header.Set("Cookie", cookie)
+			if c.UserAgent != nil {
+				if ua := c.UserAgent(endpoint); ua != "" {
+					req.Header.Set("User-Agent", ua)
+				}
+			}
+		}
+	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("x-api-version", "3.0.76")
 	req.Header.Set("x-app-version", "8.0.0")
@@ -111,6 +122,13 @@ func (c *Client) read(ctx context.Context, endpoint string) ([]byte, error) {
 	client := c.HTTP
 	if client == nil {
 		client = http.DefaultClient
+	}
+	if req.Header.Get("Cookie") != "" {
+		// A redirect could change the cookie's domain or path. Do not replay the
+		// explicitly scoped header on a redirect.
+		copy := *client
+		copy.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+		client = &copy
 	}
 	res, err := client.Do(req)
 	if err != nil {

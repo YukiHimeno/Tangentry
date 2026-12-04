@@ -22,8 +22,8 @@ import (
 var ErrInvalid = errors.New("invalid platform cookies")
 var ErrStorage = errors.New("cookie storage unavailable")
 var ErrChanged = errors.New("credentials changed during login")
-var platforms = []string{"bilibili", "youtube", "xiaoyuzhou", "douyin", "xiaohongshu", "linuxdo"}
-var domains = map[string]string{"bilibili": "bilibili.com", "youtube": "youtube.com", "xiaoyuzhou": "xiaoyuzhoufm.com", "douyin": "douyin.com", "xiaohongshu": "xiaohongshu.com", "linuxdo": "linux.do"}
+var platforms = []string{"bilibili", "youtube", "xiaoyuzhou", "douyin", "xiaohongshu", "linuxdo", "zhihu"}
+var domains = map[string]string{"bilibili": "bilibili.com", "youtube": "youtube.com", "xiaoyuzhou": "xiaoyuzhoufm.com", "douyin": "douyin.com", "xiaohongshu": "xiaohongshu.com", "linuxdo": "linux.do", "zhihu": "zhihu.com"}
 
 type State struct {
 	Platform   string `json:"platform"`

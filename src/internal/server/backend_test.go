@@ -105,6 +105,10 @@ func TestPlatformLoginRouteStartsOnlySupportedDesktopPlatform(t *testing.T) {
 ` || gotPlatform != "douyin" {
 		t.Fatalf("successful platform login: code=%d body=%q platform=%q", response.Code, response.Body.String(), gotPlatform)
 	}
+	response = request(`{"platform":"zhihu"}`)
+	if response.Code != http.StatusOK || gotPlatform != "zhihu" {
+		t.Fatalf("知乎 platform login: code=%d platform=%q", response.Code, gotPlatform)
+	}
 	response = request(`{"platform":"xiaoyuzhou"}`)
 	if response.Code != http.StatusBadRequest {
 		t.Fatalf("unsupported platform status = %d, want %d", response.Code, http.StatusBadRequest)

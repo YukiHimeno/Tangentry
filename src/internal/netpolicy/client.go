@@ -42,6 +42,60 @@ func public(ip netip.Addr) bool {
 	}
 	return true
 }
+
+// Fake-IP DNS proxies use the benchmarking range for domain names. Trust the
+// configured DNS/proxy to route these names; still reject IP literals and any
+// answers that also include a private address.
+var fakeIPRange = netip.MustParsePrefix("198.18.0.0/15")
+
+func allowedDestination(host string, ips []netip.Addr) bool {
+	_, literalErr := netip.ParseAddr(host)
+	for _, ip := range ips {
+		if !public(ip) && !(literalErr != nil && fakeIPRange.Contains(ip.Unmap())) {
+			return false
+		}
+	}
+	return len(ips) > 0
+}
+
+type proxyContextKey struct{}
+
+type proxyTransport struct {
+	direct      *http.Transport
+	proxy       *http.Transport
+	selectProxy func(*http.Request) (*url.URL, error)
+	lookup      func(context.Context, string, string) ([]netip.Addr, error)
+}
+
+func (t *proxyTransport) CloseIdleConnections() {
+	t.direct.CloseIdleConnections()
+	t.proxy.CloseIdleConnections()
+}
+
+// A configured proxy is trusted to resolve the hostname consistently with the
+// local check. In particular, it must not route fake IPs to private services.
+func (t *proxyTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	proxy, err := t.selectProxy(req)
+	if err != nil {
+		return nil, err
+	}
+	if proxy == nil {
+		return t.direct.RoundTrip(req)
+	}
+	if _, err := URL(req.URL.String()); err != nil {
+		return nil, err
+	}
+	host := req.URL.Hostname()
+	ips, err := t.lookup(req.Context(), "ip", host)
+	if err != nil || len(ips) == 0 {
+		return nil, errors.New("destination unavailable")
+	}
+	if !allowedDestination(host, ips) {
+		return nil, errors.New("destination must be public")
+	}
+	return t.proxy.RoundTrip(req.Clone(context.WithValue(req.Context(), proxyContextKey{}, proxy)))
+}
+
 func newClient(timeout time.Duration) *http.Client {
 	transport := &http.Transport{Proxy: nil, ResponseHeaderTimeout: 15 * time.Second, MaxIdleConns: 10, IdleConnTimeout: time.Minute}
 	transport.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
@@ -53,10 +107,8 @@ func newClient(timeout time.Duration) *http.Client {
 		if err != nil {
 			return nil, errors.New("destination unavailable")
 		}
-		for _, ip := range ips {
-			if !public(ip) {
-				return nil, errors.New("destination must be public")
-			}
+		if !allowedDestination(host, ips) {
+			return nil, errors.New("destination must be public")
 		}
 		for _, ip := range ips {
 			conn, err := (&net.Dialer{Timeout: 10 * time.Second}).DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
@@ -66,7 +118,17 @@ func newClient(timeout time.Duration) *http.Client {
 		}
 		return nil, errors.New("destination unavailable")
 	}
-	return &http.Client{Transport: transport, Timeout: timeout, CheckRedirect: func(req *http.Request, via []*http.Request) error {
+	proxied := &http.Transport{
+		Proxy: func(req *http.Request) (*url.URL, error) {
+			return req.Context().Value(proxyContextKey{}).(*url.URL), nil
+		},
+		DialContext:           (&net.Dialer{Timeout: 10 * time.Second}).DialContext,
+		ResponseHeaderTimeout: 15 * time.Second, MaxIdleConns: 10, IdleConnTimeout: time.Minute,
+	}
+	return &http.Client{Transport: &proxyTransport{
+		direct: transport, proxy: proxied, selectProxy: http.ProxyFromEnvironment,
+		lookup: net.DefaultResolver.LookupNetIP,
+	}, Timeout: timeout, CheckRedirect: func(req *http.Request, via []*http.Request) error {
 		if len(via) >= 5 {
 			return errors.New("too many redirects")
 		}

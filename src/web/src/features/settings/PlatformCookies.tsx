@@ -17,6 +17,7 @@ interface CookieState { platform: string; configured: boolean; source: string; u
 const platforms = [
   { id: 'youtube', label: 'YouTube', description: '推荐、字幕与下载', Icon: CirclePlay },
   { id: 'bilibili', label: '哔哩哔哩', description: '视频、字幕与下载', Icon: TvMinimal },
+  { id: 'zhihu', label: '知乎', description: '推荐与热榜', Icon: BookOpen },
   { id: 'xiaohongshu', label: '小红书', description: '图文与视频', Icon: BookOpen },
   { id: 'xiaoyuzhou', label: '小宇宙', description: '播客与节目说明', Icon: Headphones },
   { id: 'linuxdo', label: 'Linux.do', description: '热门话题与原文', Icon: MessagesSquare },
@@ -55,7 +56,7 @@ export function PlatformCookies({ onChanged, active = true, initialPlatform }: {
         return <div className="accounts-platform-entry" role="listitem" key={platform.id} data-setting={`account-${platform.id}`}>
           <div className="accounts-platform-row">
             <span className={`discovery-platform-mark discovery-platform-${platform.id}`}>{platform.id === 'youtube' ? 'YT' : platform.id === 'bilibili' ? 'B' : platform.id === 'linuxdo' ? 'L' : platform.label.slice(0,1)}</span>
-            <span className="accounts-platform-row-copy"><strong>{platform.label}<SettingsStatus tone={expired ? 'warning' : state?.configured ? 'positive' : 'neutral'}>{!states ? '读取中' : expired ? '需重新登录' : state?.configured ? '已连接' : '未连接'}</SettingsStatus></strong><small>{expired ? '登录已过期，请重新连接' : platform.description}</small></span>
+            <span className="accounts-platform-row-copy"><strong>{platform.label}<SettingsStatus tone={expired ? 'warning' : state?.configured ? 'positive' : 'neutral'}>{!states ? '读取中' : expired ? '需重新登录' : state?.configured ? platform.id === 'zhihu' ? '已保存凭据' : '已连接' : '未连接'}</SettingsStatus></strong><small>{expired ? '登录已过期，请重新连接' : platform.description}</small></span>
             <Button variant="secondary" type="button" aria-label={`${state?.configured ? '管理' : '连接'}${platform.label}`} aria-expanded={selected} aria-controls={`${panelId}-${platform.id}`} onClick={() => setSelectedPlatform(selected ? '' : platform.id)}>
               {expired ? '重新登录' : state?.configured ? '管理' : '连接'}<ChevronDown className={selected ? 'chevron-open' : ''} size={14} aria-hidden="true"/>
             </Button>
@@ -159,7 +160,7 @@ function PlatformEditor({ platform, states, capabilities, active, onChanged, rel
     setWebViewPending(platform); setError(''); setNotice('')
     try {
       await openDesktopPlatformLogin(platform)
-      const labels: Record<PlatformWebView, string> = { linuxdo: 'Linux.do', douyin: '抖音', bilibili: 'B站', xiaohongshu: '小红书', youtube: 'YouTube' }
+      const labels: Record<PlatformWebView, string> = { linuxdo: 'Linux.do', douyin: '抖音', bilibili: 'B站', xiaohongshu: '小红书', youtube: 'YouTube', zhihu: '知乎' }
       setNotice(`已打开${labels[platform]}登录窗口。完成登录后，设置状态会自动更新。`)
       setWebViewReady(true)
     } catch (cause) {
@@ -182,7 +183,7 @@ function PlatformEditor({ platform, states, capabilities, active, onChanged, rel
       const state = states?.find(value => value.platform === platform.id), open = editing === platform.id
       const statusLabel = platform.id === 'xiaoyuzhou'
         ? state?.source === 'token' ? '已保存访问令牌' : state?.configured ? '旧 Cookie，请更换令牌' : '未配置令牌'
-        : !state ? '状态未知' : state.configured ? state.source === 'environment' ? '使用启动配置' : state.username ? `已连接 · ${state.username}` : state.source === 'authorization' ? '已授权登录' : '已连接' : '未连接'
+        : !state ? '状态未知' : state.configured ? platform.id === 'zhihu' ? '已保存凭据，尚未验证' : state.source === 'environment' ? '使用启动配置' : state.username ? `已连接 · ${state.username}` : state.source === 'authorization' ? '已授权登录' : '已连接' : '未连接'
       const identity = <div className="accounts-account-meta"><span>{statusLabel}</span>{state?.configured && state.expiresAt && <span>到期时间：{new Date(state.expiresAt * 1000).toLocaleString('zh-CN')}</span>}</div>
       const browserLogin = supportsInAppLogin(platform.id)
       const showManualEditor = showsManualLogin(platform.id, capabilities.platformWebViewLogin)
@@ -204,6 +205,7 @@ function PlatformEditor({ platform, states, capabilities, active, onChanged, rel
             {state?.configured ? '重新登录' : '在应用内登录'}
           </Button>
         </div>}
+        {platform.id === 'zhihu' && <p className="field-hint cookie-platform-note">知乎可能要求额外验证或签名，保存 Cookie 不保证推荐接口可用；登录是否有效以获取内容时的结果为准。</p>}
         {platform.id === 'youtube' && capabilities.platformWebViewLogin && <p className="field-hint cookie-platform-note">Google 可能拒绝嵌入式浏览器；若页面提示“此浏览器或应用可能不安全”，请改用浏览器 Cookie 或 OAuth，不会绕过该安全检查。</p>}
         {platform.id === 'xiaohongshu' && capabilities.platformWebViewLogin && <p className="field-hint cookie-platform-note">小红书网页端使用扫码登录，完成后点击登录窗口中的“完成登录”。</p>}
         {platform.id === 'xiaoyuzhou' && <p className="field-hint cookie-platform-note">小宇宙目前没有稳定可用的网页端登录入口，请使用 App 扫码或在服务端高级设置中导入令牌。</p>}
@@ -230,7 +232,7 @@ function PlatformEditor({ platform, states, capabilities, active, onChanged, rel
           <div className="cookie-format"><label>输入格式<Select value={format} disabled={pending} onChange={event => { generation.current++; setFormat(event.target.value); setValue(''); setFileName(''); setShow(false) }}><option value="header">Cookie 请求头</option><option value="netscape">Netscape cookies.txt</option></Select></label>{!advancedManual && <label className="cookie-import"><Upload size={14} aria-hidden="true" />导入文件<input aria-label={'导入 ' + platform.label + ' Cookie 文件'} type="file" accept=".txt,text/plain" disabled={pending} onChange={event => { void importFile(event.target.files?.[0]); event.target.value = '' }} /></label>}</div>
           {format === 'header' ? <label className="cookie-value-label">{platform.label} Cookie<Input className="settings-input" type={show ? 'text' : 'password'} autoComplete="off" spellCheck={false} value={value} maxLength={256 * 1024} disabled={pending} placeholder="name=value; name2=value2" onChange={event => setValue(event.target.value)} /></label> : <label className="cookie-value-label">{platform.label} cookies.txt{show || !fileName ? <textarea aria-label={platform.label + ' cookies.txt'} className="settings-input" rows={5} autoComplete="off" spellCheck={false} value={value} disabled={pending} maxLength={256 * 1024} placeholder="粘贴 Netscape 格式内容，或导入 cookies.txt 文件" onChange={event => setValue(event.target.value)} /> : <span className="cookie-file-name">{fileName} · 已读取，等待保存</span>}</label>}
           <div className="cookie-editor-actions"><label className="cookie-visibility"><Checkbox checked={show} disabled={pending} onChange={event => setShow(event.target.checked)} />显示输入内容</label><Button variant="secondary" type="button" disabled={pending} onClick={reset}>取消</Button><Button variant="primary" disabled={pending || !value.trim()}>{pending && <LoaderCircle className="spin" size={14} />}{pending ? '正在保存' : '保存 Cookie'}</Button></div>
-          <p className="field-hint">仅接受 {platform.id === 'linuxdo' ? 'linux.do' : platform.id === 'bilibili' ? 'bilibili.com' : platform.id === 'youtube' ? 'youtube.com 与 Google 登录域' : platform.id === 'douyin' ? 'douyin.com' : platform.id === 'xiaohongshu' ? 'xiaohongshu.com' : 'xiaoyuzhoufm.com'} 域的 Cookie。保存到服务机器的私有文件，不回显已保存的值。</p>
+          <p className="field-hint">仅接受 {platform.id === 'linuxdo' ? 'linux.do' : platform.id === 'bilibili' ? 'bilibili.com' : platform.id === 'youtube' ? 'youtube.com 与 Google 登录域' : platform.id === 'douyin' ? 'douyin.com' : platform.id === 'xiaohongshu' ? 'xiaohongshu.com' : platform.id === 'zhihu' ? 'zhihu.com' : 'xiaoyuzhoufm.com'} 域的 Cookie。保存到服务机器的私有文件，不回显已保存的值。</p>
           {platform.id === 'linuxdo' && <details className="settings-details" open><summary>获取 Cookie</summary><ol><li>在电脑浏览器登录 linux.do。</li><li>打开开发者工具的「网络」，刷新页面。</li><li>选中 linux.do 请求，展开「请求标头」。</li><li>复制 Cookie 的值，粘贴后保存。</li></ol><p>不需要填写密码或 discourse:// 地址。</p><p>Cookie 等同登录凭证，请勿分享。保存后可检查登录。</p></details>}
         </form>}
         {clearing === platform.id && <div className="cookie-confirm"><p>清除 {platform.label} 登录信息，改为匿名访问？已保存内容不会删除。</p><div><Button variant="secondary" disabled={pending} onClick={() => setClearing('')}>保留</Button><Button variant="primary" disabled={pending} onClick={() => void mutate(platform.id, true)}>确认清除</Button></div></div>}

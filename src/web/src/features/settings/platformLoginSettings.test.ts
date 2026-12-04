@@ -6,6 +6,9 @@ describe('platform login settings', () => {
     expect(supportsInAppLogin('bilibili')).toBe(true)
     expect(supportsInAppLogin('xiaohongshu')).toBe(true)
     expect(supportsInAppLogin('youtube')).toBe(true)
+    expect(supportsInAppLogin('zhihu')).toBe(true)
+    expect(showsManualLogin('zhihu', false)).toBe(true)
+    expect(showsManualLogin('zhihu', true)).toBe(true)
     expect(supportsInAppLogin('xiaoyuzhou')).toBe(false)
   })
 

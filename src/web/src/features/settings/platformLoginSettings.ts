@@ -1,12 +1,12 @@
 import type { PlatformWebView } from '../../shared/api/desktop'
 
 export function supportsInAppLogin(platform: string): platform is PlatformWebView {
-  return ['linuxdo', 'douyin', 'bilibili', 'xiaohongshu', 'youtube'].includes(platform)
+  return ['linuxdo', 'douyin', 'bilibili', 'xiaohongshu', 'youtube', 'zhihu'].includes(platform)
 }
 
 export function showsManualLogin(platform: string, platformWebViewLogin: boolean) {
   if (!platformWebViewLogin) return true
-  return platform === 'youtube'
+  return platform === 'youtube' || platform === 'zhihu'
 }
 
 export function usesAdvancedManualLogin(platform: string, platformWebViewLogin: boolean) {
