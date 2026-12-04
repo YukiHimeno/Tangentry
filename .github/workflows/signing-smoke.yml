@@ -1,0 +1,34 @@
+name: Temporary signing verification
+on:
+  push:
+    branches: [mobile-diverse-signed-builds]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.1'
+          cache: false
+      - name: Prepare sample and signing tool
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y osslsigncode
+          printf 'package main\nfunc main() {}\n' > "$RUNNER_TEMP/sample.go"
+          GOOS=windows GOARCH=amd64 go build -o "$RUNNER_TEMP/sample.exe" "$RUNNER_TEMP/sample.go"
+      - name: Sign and verify sample with release certificate
+        env:
+          WINDOWS_CERTIFICATE_PFX_BASE64: ${{ secrets.WINDOWS_CERTIFICATE_PFX_BASE64 }}
+          MYGO_WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.MYGO_WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s' "$WINDOWS_CERTIFICATE_PFX_BASE64" | base64 --decode > "$RUNNER_TEMP/windows.pfx"
+          openssl pkcs12 -in "$RUNNER_TEMP/windows.pfx" -clcerts -nokeys -passin env:MYGO_WINDOWS_CERTIFICATE_PASSWORD -out "$RUNNER_TEMP/windows-cert.pem"
+          osslsigncode sign -pkcs12 "$RUNNER_TEMP/windows.pfx" -h sha256 -ts http://timestamp.digicert.com -in "$RUNNER_TEMP/sample.exe" -out "$RUNNER_TEMP/signed.exe" -pass "$MYGO_WINDOWS_CERTIFICATE_PASSWORD"
+          osslsigncode verify -CAfile "$RUNNER_TEMP/windows-cert.pem" -in "$RUNNER_TEMP/signed.exe"
+      - name: Remove signing material
+        if: always()
+        run: rm -f "$RUNNER_TEMP/windows.pfx"

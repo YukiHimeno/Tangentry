@@ -8,7 +8,7 @@
 
 ## 实验性手动构建
 
-`.github/workflows/mobile-experimental.yml` 仅支持手动触发，可选择 Android、iOS 或两者，分别尝试构建已签名的 Android arm64 APK/AAB 和 iOS App Store IPA。它只上传保留 7 天的 Actions artifact，不发布到商店或 GitHub Release。该流程尚未经过 GitHub Actions 或设备验证，构建成功不代表应用能够启动或使用，不应作为正式发行包。
+`.github/workflows/mobile-experimental.yml` 仅支持手动触发，可选择 Android、iOS 或两者，分别尝试构建已签名的 Android arm64 APK/AAB 和 iOS App Store IPA。它只上传保留 7 天的 Actions artifact，不发布到商店或 GitHub Release。Android 的临时分支触发构建已生成 APK/AAB 并通过签名检查；iOS 构建和设备运行尚未验证。构建成功不代表应用能够启动或使用，不应作为正式发行包。GitHub 的手动触发入口需要该工作流存在于默认分支。
 
 工作流在 runner 的临时工作副本执行 `go get github.com/egoist/mygo@v0.11.1` 和 `go mod tidy`，使用 Go 1.27.4；不会提交或修改仓库中的 `src/go.mod`、`src/go.sum`。依赖升级后的解析结果可能随间接依赖变化，应审查运行日志。`src/mygo.config.ts` 中的移动签名配置只在对应环境变量存在时启用。
 

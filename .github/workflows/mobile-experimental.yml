@@ -1,8 +1,6 @@
 name: Experimental mobile builds
 
 on:
-  push:
-    branches: [mobile-diverse-signed-builds]
   workflow_dispatch:
     inputs:
       platform:
@@ -17,7 +15,7 @@ permissions:
 jobs:
   android:
     name: Experimental Android signed build
-    if: github.event_name == 'push' || inputs.platform == 'android' || inputs.platform == 'both'
+    if: inputs.platform == 'android' || inputs.platform == 'both'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
