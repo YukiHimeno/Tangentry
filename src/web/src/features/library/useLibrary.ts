@@ -73,6 +73,7 @@ export function useLibrary() {
         setNotice('已取消收藏')
       } else {
         const full = removed.current.get(item.id) ?? await readFullContent(item)
+        if (full.partial) throw new Error('这条历史记录只有摘要，请回到发现流重新打开后再收藏。')
         const result = await request<ContentItem>('/library', { method: 'POST', body: JSON.stringify(full) })
         setItems(current => [result, ...current.filter(existing => existing.id !== item.id)])
         setNotice('已收藏到资料库')

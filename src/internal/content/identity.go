@@ -18,6 +18,7 @@ var identities = map[string]*regexp.Regexp{
 	"xiaoyuzhou":  regexp.MustCompile(`^[a-f0-9]{24}$`),
 	"linuxdo":     regexp.MustCompile(`^[1-9][0-9]{0,18}$`),
 	"wechat":      regexp.MustCompile(`^[a-f0-9]{32}$`),
+	"zhihu":       regexp.MustCompile(`^(?:answer|article|question):[1-9][0-9]{0,19}$`),
 }
 
 func ValidID(id string) bool {

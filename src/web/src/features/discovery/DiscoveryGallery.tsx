@@ -19,7 +19,7 @@ import { feedbackMessage, type DiscoveryFeedbackTarget, type DiscoveryFeedbackTy
 import { PaperCard } from '../documents/PaperCard'
 import { canPollPlatformVerification } from './discoveryVerification'
 
-const labels: Record<GallerySource | 'wechat', string> = { wechat: '公众号', subscriptions: '我的订阅', bilibili: 'B站推荐', youtube: 'YouTube 推荐', xiaohongshu: '小红书推荐', linuxdo: 'Linux.do 话题', xiaoyuzhou: '小宇宙发现', douyin: '抖音推荐', huggingface: 'HF 每日论文' }
+const labels: Record<GallerySource | 'wechat', string> = { wechat: '公众号', subscriptions: '我的订阅', bilibili: 'B站推荐', zhihu: '知乎推荐', youtube: 'YouTube 推荐', xiaohongshu: '小红书推荐', linuxdo: 'Linux.do 话题', xiaoyuzhou: '小宇宙发现', douyin: '抖音推荐', huggingface: 'HF 每日论文' }
 
 const keywordStopWords = new Set('的 了 是 在 和 与 及 有 为 从 这 那 一个 一些 什么 怎么 如何 为什么 可以 我们 你们 他们 自己 今天 最新 推荐 分享 发现 视频 内容 文章 这个 这些 你 我 他 她 它 the and for with from this that are was how what why your you new about into its has have will not but all out our 一下 真的 没有 不是 还是 已经 可能 进行 以及 使用 通过 关于 时候'.split(' '))
 
@@ -373,7 +373,7 @@ export function DiscoveryGallery({ active, query, onClearQuery, onQueryChange, n
     return removed
   }
   const openRecommendation = (item: ContentItem) => {
-    if (['bilibili', 'youtube', 'xiaohongshu', 'linuxdo', 'xiaoyuzhou', 'douyin', 'huggingface'].includes(item.platform)) void request(`/recommendations/${item.platform}/marks`, { method: 'PUT', keepalive: true, body: JSON.stringify({ contentId: item.id, opened: true }) }).catch(() => {})
+    if (['bilibili', 'zhihu', 'youtube', 'xiaohongshu', 'linuxdo', 'xiaoyuzhou', 'douyin', 'huggingface'].includes(item.platform)) void request(`/recommendations/${item.platform}/marks`, { method: 'PUT', keepalive: true, body: JSON.stringify({ contentId: item.id, opened: true }) }).catch(() => {})
     onRead(item)
   }
   // Cursor responses retain existing entry identities. Stable actions let the

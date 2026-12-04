@@ -16,7 +16,7 @@ func TestRecommendationPreferencesPersistWithoutDeletingContent(t *testing.T) {
 	}
 	p := discovery.NewPreferences(s)
 	values, err := p.List(ctx)
-	if err != nil || len(values) != 7 {
+	if err != nil || len(values) != 8 {
 		t.Fatal(values, err)
 	}
 	for _, value := range values {

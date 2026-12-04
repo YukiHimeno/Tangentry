@@ -2,7 +2,7 @@ package discovery
 
 import "context"
 
-var recommendationPlatforms = []string{"bilibili", "youtube", "xiaohongshu", "linuxdo", "xiaoyuzhou", "douyin", "huggingface"}
+var recommendationPlatforms = []string{"bilibili", "zhihu", "youtube", "xiaohongshu", "linuxdo", "xiaoyuzhou", "douyin", "huggingface"}
 
 func RecommendationPlatform(source string) bool {
 	for _, platform := range recommendationPlatforms {

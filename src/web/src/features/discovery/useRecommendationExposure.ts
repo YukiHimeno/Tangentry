@@ -18,7 +18,7 @@ export function useRecommendationExposure(active: boolean, sentinel: RefObject<H
     const schedule = (node: Element) => {
       const id = node.querySelector<HTMLElement>('[data-content-id]')?.dataset.contentId
       const platform = id?.split(':')[0]
-      if (!id || !platform || !['bilibili', 'youtube', 'xiaohongshu', 'linuxdo', 'xiaoyuzhou', 'douyin'].includes(platform) || document.hidden || marked.current.has(id) || timers.has(node)) return
+      if (!id || !platform || !['bilibili', 'zhihu', 'youtube', 'xiaohongshu', 'linuxdo', 'xiaoyuzhou', 'douyin'].includes(platform) || document.hidden || marked.current.has(id) || timers.has(node)) return
       timers.set(node, window.setTimeout(() => {
         timers.delete(node)
         if (document.hidden || !visible.has(node)) return

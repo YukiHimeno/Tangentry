@@ -14,6 +14,7 @@ import (
 	"tangentry/internal/adapters/platforms/xiaohongshu"
 	"tangentry/internal/adapters/platforms/xiaoyuzhou"
 	"tangentry/internal/adapters/platforms/youtube"
+	"tangentry/internal/adapters/platforms/zhihu"
 	"tangentry/internal/adapters/tools"
 	"tangentry/internal/config"
 	"tangentry/internal/credentials"
@@ -50,6 +51,7 @@ type platformDiscovery struct {
 	forum    *discourse.Client
 	podcasts *xiaoyuzhou.Client
 	youtube  *youtube.Client
+	zhihu    *zhihu.Client
 }
 
 type platformImports struct {
@@ -109,6 +111,7 @@ func newPlatforms(dataDir string, configuration config.Config, toolkit *tools.To
 	paperClient := &paperadapter.Client{HTTP: public, UserAgent: "Tangentry/0.1 (paper reader)"}
 	youtubeClient := youtube.New(public)
 	youtubeClient.SetChannelFallback(toolkit.YouTubeChannelFeed)
+	zhihuClient := &zhihu.Client{HTTP: public}
 	douyinClient := &douyin.Client{HTTP: public, Cookie: cookieFor(cookies, "douyin"), UserAgent: userAgentFor(cookies, "douyin"), Page: option.PlatformPageFetcher}
 	toolkit.SetDouyinPlaybackResolver(func(ctx context.Context, id string) (playback.Source, error) {
 		media, err := douyinClient.ResolveVideoMedia(ctx, id)
@@ -122,7 +125,7 @@ func newPlatforms(dataDir string, configuration config.Config, toolkit *tools.To
 	forumClient := &discourse.Client{HTTP: public, UserAgent: userAgentFor(cookies, "linuxdo"), Session: cookies.PrepareLinuxdoSession, UserKey: cookies.LinuxdoUserKey, Page: option.PlatformPageFetcher}
 	return &platforms{
 		network:       platformNetwork{public: public, audio: audio, cookies: cookies, toolkit: toolkit, papers: paperClient},
-		discovery:     platformDiscovery{creators: creators, bilibili: client, douyin: douyinClient, notes: notesClient, forum: forumClient, podcasts: podcasts, youtube: youtubeClient},
+		discovery:     platformDiscovery{creators: creators, bilibili: client, douyin: douyinClient, notes: notesClient, forum: forumClient, podcasts: podcasts, youtube: youtubeClient, zhihu: zhihuClient},
 		imports:       platformImports{feeds: feedClient, youtube: youtubeClient, douyin: douyinClient, notes: notesClient, forum: forumClient, podcasts: podcasts, toolkit: toolkit, noteImages: noteImages},
 		subscriptions: platformSubscriptions{feeds: feedClient, youtube: youtubeClient, creators: creators, toolkit: toolkit, papers: paperClient},
 		media:         platformMedia{bilibili: client, douyin: douyinClient, toolkit: toolkit, notes: notesClient, podcasts: podcasts},

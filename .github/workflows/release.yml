@@ -23,13 +23,29 @@ jobs:
   verify:
     name: Verify source and server build
     runs-on: ubuntu-24.04
+    outputs:
+      docker: ${{ steps.docker.outputs.enabled }}
     steps:
       - name: Validate release tag
         shell: bash
         run: |
           if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z][0-9A-Za-z.-]*)?$ ]]; then
-            echo "::error::Provide an existing version tag, such as v0.0.3.5."
+            echo "::error::Provide an existing version tag, such as v1.0.0."
             exit 1
+          fi
+
+      - name: Check Docker credentials
+        id: docker
+        shell: bash
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          if [ -n "$DOCKERHUB_USERNAME" ] && [ -n "$DOCKERHUB_TOKEN" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Docker Hub secrets are not configured; the desktop release will publish without a container image."
           fi
 
       - name: Check out source
@@ -67,10 +83,21 @@ jobs:
         working-directory: src
         run: mkdir -p ../build && go build -trimpath -ldflags='-s -w' -o ../build/tangentry-server ./cmd/tangentry-server
 
-  desktop:
-    name: Build desktop packages
+  desktop-macos:
+    name: Build macOS ${{ matrix.arch }}
     needs: verify
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: macos-15-intel
+            timeout: 360
+          - arch: arm64
+            runner: macos-15
+            timeout: 120
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: ${{ matrix.timeout }}
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -102,37 +129,80 @@ jobs:
           MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
         run: |
           if [ -z "$MYGO_UPDATER_PRIVATE_KEY" ]; then
-            echo "::warning::MYGO_UPDATER_PRIVATE_KEY is not configured; desktop artifacts will be published without signed auto-update manifests."
-          else
-            echo "MyGo updater signing key is available."
-            if [ ! -s src/updater/mygo-update.pub ]; then
-              echo "::warning::src/updater/mygo-update.pub is missing; MyGo auto-update signing is not enabled and no update manifests will be generated."
-            fi
+            echo "::warning::MYGO_UPDATER_PRIVATE_KEY is not configured; this macOS package will be published without signed auto-update manifests."
+          elif [ ! -s src/updater/mygo-update.pub ]; then
+            echo "::warning::src/updater/mygo-update.pub is missing; MyGo auto-update signing is not enabled and no update manifests will be generated."
           fi
 
-      - name: Build all desktop targets
+      - name: Build macOS package
         env:
           MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
-        run: make desktop-build-all
+        run: make desktop-build PLATFORMS=darwin/${{ matrix.arch }}
 
-      - name: Pack desktop release assets
+      - name: Collect macOS assets
         shell: bash
-        env:
-          GITHUB_WORKSPACE: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          version="${RELEASE_TAG#v}"
+          mkdir -p release-assets
+          shopt -s nullglob
+          dmgs=(build/darwin-${{ matrix.arch }}/*.dmg)
+          if (( ${#dmgs[@]} != 1 )); then
+            echo "::error::Expected exactly one macOS DMG for ${{ matrix.arch }}, found ${#dmgs[@]}."
+            exit 1
+          fi
+          cp "${dmgs[0]}" "release-assets/OmarTangentry-${version}-macos-${{ matrix.arch }}.dmg"
+          find build -maxdepth 3 -type f \( \
+            -name 'update-*.json' -o -name '*.delta' -o \
+            -name '*-darwin-*.tar.gz' \
+          \) -exec cp {} release-assets/ \;
+
+      - name: Upload macOS package
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-macos-${{ matrix.arch }}
+          path: release-assets/*
+          if-no-files-found: error
+
+  desktop-other:
+    name: Build Windows and Linux packages
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+          cache-dependency-path: src/go.sum
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: src/web/package-lock.json
+
+      - name: Set desktop app version from tag
+        run: echo "TANGENTRY_VERSION=${RELEASE_TAG#v}" >> "$GITHUB_ENV"
+
+      - name: Build Windows and Linux packages
+        run: make desktop-build PLATFORMS=windows/amd64,windows/arm64,linux/amd64,linux/arm64
+
+      - name: Pack Windows and Linux assets
+        shell: bash
         run: |
           set -euo pipefail
           version="${RELEASE_TAG#v}"
           mkdir -p release-assets
 
-          # Keep runtime files together with their application. Uploading
-          # build/** directly creates duplicate release assets for every
-          # platform's DLL, dylib, manifest, and license files.
-          cp "build/darwin-arm64/OmarTangentry ${version} arm64.dmg" \
-            "release-assets/OmarTangentry-${version}-macos-arm64.dmg"
           for target in windows-amd64 windows-arm64; do
-            # MyGo puts the updater's tarball, deltas, and manifest beside the
-            # runnable files. Keep those as top-level updater assets, but do
-            # not put them inside the ZIP users extract and run.
             staging="$(mktemp -d)"
             for path in OmarTangentry.exe icon.png licenses runtime; do
               test -e "build/${target}/${path}" || {
@@ -145,6 +215,7 @@ jobs:
               cd "${staging}"
               zip -qr "${GITHUB_WORKSPACE}/release-assets/OmarTangentry-${version}-${target}.zip" .
             )
+            rm -rf "${staging}"
           done
           for target in linux-amd64 linux-arm64; do
             cp "build/${target}"/*.deb release-assets/
@@ -155,14 +226,13 @@ jobs:
           # release assets. They are not discoverable inside platform ZIPs.
           find build -type f \( \
             -name 'update-*.json' -o -name '*.delta' -o \
-            -name '*-darwin-*.tar.gz' -o -name '*-windows-*.tar.gz' \
+            -name '*-windows-*.tar.gz' \
           \) -exec cp {} release-assets/ \;
 
-          # Release page contains only intentional top-level artifacts.
-          test -s "release-assets/OmarTangentry-${version}-macos-arm64.dmg"
+          test -s "release-assets/OmarTangentry-${version}-windows-amd64.zip"
+          test -s "release-assets/OmarTangentry-${version}-windows-arm64.zip"
           for target in windows-amd64 windows-arm64; do
             archive="release-assets/OmarTangentry-${version}-${target}.zip"
-            test -s "$archive"
             unzip -Z1 "$archive" | grep -Fx 'OmarTangentry.exe' >/dev/null
             if unzip -Z1 "$archive" | grep -E '(^|/)(update-[^/]+\.json|[^/]+\.delta|[^/]+\.tar\.gz)$' >/dev/null; then
               echo "Windows install archive contains updater-only files: ${target}" >&2
@@ -172,24 +242,18 @@ jobs:
           for arch in amd64 arm64; do
             test -s "release-assets/tangentry_${version}_${arch}.deb"
           done
-          test "$(find release-assets -maxdepth 1 -type f | wc -l | tr -d ' ')" -gt 0
-          find release-assets -maxdepth 1 -type f -print | while read -r asset; do
-            case "$asset" in
-              *.dmg|*.zip|*.deb|*.tar.gz|*.delta|*/update-*.json) ;;
-              *) echo "Unexpected release asset: $asset" >&2; exit 1 ;;
-            esac
-          done
 
-      - name: Upload desktop packages
+      - name: Upload Windows and Linux packages
         uses: actions/upload-artifact@v4
         with:
-          name: tangentry-desktop-${{ env.RELEASE_TAG }}
+          name: release-other
           path: release-assets/*
           if-no-files-found: error
 
   docker:
     name: Publish Docker image
     needs: verify
+    if: needs.verify.outputs.docker == 'true'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -204,14 +268,6 @@ jobs:
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
-
-      - name: Validate Docker Hub credentials
-        env:
-          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
-        run: |
-          test -n "$DOCKERHUB_USERNAME" || { echo "::error::Set the DOCKERHUB_USERNAME repository secret."; exit 1; }
-          test -n "$DOCKERHUB_TOKEN" || { echo "::error::Set the DOCKERHUB_TOKEN repository secret to a Docker Hub access token."; exit 1; }
 
       - name: Log in to Docker Hub
         uses: docker/login-action@v3
@@ -249,7 +305,8 @@ jobs:
 
   release:
     name: Create GitHub release
-    needs: [verify, desktop, docker]
+    needs: [verify, desktop-macos, desktop-other, docker]
+    if: always() && needs.verify.result == 'success' && needs.desktop-macos.result == 'success' && needs.desktop-other.result == 'success'
     runs-on: ubuntu-24.04
     steps:
       - name: Check out source and release tags
@@ -258,11 +315,43 @@ jobs:
           ref: refs/tags/${{ env.RELEASE_TAG }}
           fetch-depth: 0
 
-      - name: Download desktop packages
+      - name: Download macOS Intel package
         uses: actions/download-artifact@v4
         with:
-          name: tangentry-desktop-${{ env.RELEASE_TAG }}
+          name: release-macos-amd64
           path: release-assets
+
+      - name: Download macOS Apple Silicon package
+        uses: actions/download-artifact@v4
+        with:
+          name: release-macos-arm64
+          path: release-assets
+
+      - name: Download Windows and Linux packages
+        uses: actions/download-artifact@v4
+        with:
+          name: release-other
+          path: release-assets
+
+      - name: Validate release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${RELEASE_TAG#v}"
+          test -s "release-assets/OmarTangentry-${version}-macos-amd64.dmg"
+          test -s "release-assets/OmarTangentry-${version}-macos-arm64.dmg"
+          test -s "release-assets/OmarTangentry-${version}-windows-amd64.zip"
+          test -s "release-assets/OmarTangentry-${version}-windows-arm64.zip"
+          for arch in amd64 arm64; do
+            test -s "release-assets/tangentry_${version}_${arch}.deb"
+          done
+          test "$(find release-assets -maxdepth 1 -type f | wc -l | tr -d ' ')" -gt 0
+          find release-assets -maxdepth 1 -type f -print | while read -r asset; do
+            case "$asset" in
+              *.dmg|*.zip|*.deb|*.tar.gz|*.delta|*/update-*.json) ;;
+              *) echo "Unexpected release asset: $asset" >&2; exit 1 ;;
+            esac
+          done
 
       - name: Find previous release tag
         id: previous

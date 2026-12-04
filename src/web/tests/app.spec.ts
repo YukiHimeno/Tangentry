@@ -106,6 +106,20 @@ test('wechat stream searches recent hot keywords automatically', async ({ page }
   await expect(page.getByText('近期热词搜索生成 1 条公众号推荐。')).toBeVisible()
 })
 
+test('zhihu channel requests the public recommendation source', async ({ page }) => {
+  const requests: Array<{ source?: string }> = []
+  await page.route('**/api/discovery/batch**', route => {
+    requests.push(route.request().postDataJSON() as { source?: string })
+    return route.fulfill({ json: { batchId: 'zhihu-source', reason: '', hasNextBatch: false, items: [], sourceStatus: {} } })
+  })
+  await page.goto('/')
+  const channel = page.locator('[data-platform="zhihu"]')
+  await expect(channel).toHaveText('知乎推荐')
+  await channel.click()
+  await expect(channel).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(() => requests.some(value => value.source === 'zhihu')).toBe(true)
+})
+
 test('reading notes save, edit, persist and delete with subtitle time without collecting or downloading', async ({ page, request }) => {
   await page.route('**/api/discovery/bilibili?**', route => route.fulfill({ json: { items: [fixture], page: 1, total: 1, hasMore: false, sourceTitle: fixture.author, query: fixture.platformId } }))
   const beforeJobs = (await (await request.get('/api/downloads')).json()).jobs

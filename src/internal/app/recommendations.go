@@ -170,6 +170,8 @@ func (r *recommender) platformPage(ctx context.Context, source string, page int)
 	switch source {
 	case "bilibili":
 		return p.discovery.bilibili.Recommendations(ctx, page)
+	case "zhihu":
+		return p.discovery.zhihu.Recommendations(ctx, page)
 	case "youtube":
 		return p.network.toolkit.YouTubeRecommendationPage(ctx, page)
 	case "douyin":

@@ -25,6 +25,7 @@
 .discovery-platforms button[aria-pressed='true'] { border-color: var(--ink); background: var(--ink); color: var(--inverse); }
 .platform-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--faint); }
 .discovery-platforms [data-platform='bilibili'] .platform-dot { background: var(--bilibili-blue); }
+.discovery-platforms [data-platform='zhihu'] .platform-dot { background: var(--zhihu-blue); }
 .discovery-platforms [data-platform='youtube'] .platform-dot { background: var(--youtube-red); }
 .discovery-platforms [data-platform='xiaohongshu'] .platform-dot { background: var(--xiaohongshu-red); }
 .discovery-platforms [data-platform='xiaoyuzhou'] .platform-dot { background: var(--xiaoyuzhou); }

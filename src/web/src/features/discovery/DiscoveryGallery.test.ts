@@ -46,5 +46,6 @@ describe('公众号发现关键词', () => {
     expect(discoverySourceOption('wechat')).toBe('')
     expect(discoverySourceOption('all')).toBe('')
     expect(discoverySourceOption('youtube')).toBe('youtube')
+    expect(discoverySourceOption('zhihu')).toBe('zhihu')
   })
 })

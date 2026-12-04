@@ -19,7 +19,7 @@ export function DiscoverySettingsPage({ downloads, onFeed, onDiscover, active = 
   platform?: string
 }) {
   const recommendations = useRecommendationPreferences(active)
-  const platformLabels: Record<RecommendationPlatform, string> = { youtube: 'YouTube', bilibili: '哔哩哔哩', xiaohongshu: '小红书', xiaoyuzhou: '小宇宙', linuxdo: 'Linux.do', douyin: '抖音', huggingface: 'Hugging Face' }
+  const platformLabels: Record<RecommendationPlatform, string> = { youtube: 'YouTube', bilibili: '哔哩哔哩', zhihu: '知乎', xiaohongshu: '小红书', xiaoyuzhou: '小宇宙', linuxdo: 'Linux.do', douyin: '抖音', huggingface: 'Hugging Face' }
   const [cookies, setCookies] = useState<CookieState[] | null>(null)
   const [cookieError, setCookieError] = useState('')
   const platformRefs = useRef<Record<string, HTMLDivElement | null>>({})
@@ -43,10 +43,11 @@ export function DiscoverySettingsPage({ downloads, onFeed, onDiscover, active = 
     if (target) window.requestAnimationFrame(() => target.scrollIntoView({ block: 'center', behavior: 'smooth' }))
   }, [active, selectedPlatform])
 
-  const accountConfigured = (id: RecommendationPlatform) => id === 'huggingface' || Boolean(cookies?.some(value => value.platform === id && value.configured))
+  const anonymousSource = (id: RecommendationPlatform) => id === 'huggingface' || id === 'zhihu'
+  const accountConfigured = (id: RecommendationPlatform) => anonymousSource(id) || Boolean(cookies?.some(value => value.platform === id && value.configured))
   const youtubeToolReady = Boolean(downloads.tools?.youtubeRecommendation?.available)
   const platformStatus = (id: RecommendationPlatform) => {
-    if (!cookies && id !== 'huggingface') return '正在读取登录状态…'
+    if (!cookies && !anonymousSource(id)) return '正在读取登录状态…'
     if (id === 'youtube' && !youtubeToolReady) return '推荐工具未就绪'
     if (!accountConfigured(id)) return '未登录，暂不能参与推荐'
     return recommendations.values?.[id] ? '参与发现流' : '不参与发现流'
@@ -60,7 +61,7 @@ export function DiscoverySettingsPage({ downloads, onFeed, onDiscover, active = 
         <div className="settings-list-card">{recommendationPlatforms.map(id => {
           const enabled = recommendations.values?.[id] ?? false
           const available = accountConfigured(id) && (id !== 'youtube' || youtubeToolReady)
-          const needsLogin = id !== 'huggingface' && !accountConfigured(id)
+          const needsLogin = !anonymousSource(id) && !accountConfigured(id)
           return <div className={`settings-list-row discovery-platform-row${selectedPlatform === id ? ' is-focused' : ''}`} data-setting={`discovery-${id}`} data-platform={id} ref={node => { platformRefs.current[id] = node }} key={id}><div className="discovery-platform-lead"><span className={`discovery-platform-mark discovery-platform-${id}`}>{id === 'youtube' ? 'YT' : id === 'bilibili' ? 'B' : platformLabels[id].slice(0, 1)}</span><div><strong>{platformLabels[id]}</strong><p>{platformStatus(id)}</p></div></div><div className="discovery-platform-actions">{needsLogin && <a className="text-button" href={`/tools#accounts/${id}`}>去登录</a>}<input className="settings-switch" type="checkbox" role="switch" aria-label={`${platformLabels[id]}参与推荐`} checked={enabled} disabled={!available || !recommendations.values || Boolean(recommendations.pending)} onChange={event => void recommendations.save(id, event.target.checked)} /></div></div>
         })}</div>
       </SettingsTask>

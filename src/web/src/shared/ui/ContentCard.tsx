@@ -8,7 +8,7 @@ import { CardActions } from './CardActions'
 import { cardExcerpt } from './cardDescription'
 import { CardExcerpt, CardTitle } from './CardText'
 
-export function mediaLabel(item: ContentItem) { const platform = ({ bilibili:"B站",youtube:"YouTube",douyin:"抖音",xiaohongshu:"小红书",rss:"RSS",xiaoyuzhou:"小宇宙",pdf:"本机" } as Record<string,string>)[item.platform] ?? item.platform; const kind = { video:"视频",audio:"音频",article:"图文",pdf:"PDF",image:"图文" }[item.kind]; return platform+" · "+kind }
+export function mediaLabel(item: ContentItem) { const platform = ({ bilibili:"B站",youtube:"YouTube",douyin:"抖音",xiaohongshu:"小红书",rss:"RSS",xiaoyuzhou:"小宇宙",pdf:"本机",zhihu:"知乎" } as Record<string,string>)[item.platform] ?? item.platform; const kind = { video:"视频",audio:"音频",article:"图文",pdf:"PDF",image:"图文" }[item.kind]; return platform+" · "+kind }
 
 export function formatDuration(seconds: number) {
   if (!Number.isFinite(seconds) || seconds <= 0) return ''

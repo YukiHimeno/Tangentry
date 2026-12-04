@@ -66,6 +66,14 @@ test('wechat search summaries do not pretend to refetch full text', async () => 
   expect(fetch).toHaveBeenCalledTimes(1)
 })
 
+test('zhihu history keeps its saved excerpt instead of inventing full text', async () => {
+  const summary = { ...item, id: 'zhihu:answer:2067644531240079525', platform: 'zhihu', platformId: 'answer:2067644531240079525', url: 'https://www.zhihu.com/question/1/answer/2067644531240079525' }
+  const fetch = vi.fn(() => Promise.resolve(new Response('{}', { status: 404 })))
+  vi.stubGlobal('fetch', fetch)
+  expect(await readFullContent(summary)).toBe(summary)
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+
 test('returns a complete saved copy without reading recommendations', async () => {
   const fetch = vi.fn(() => Promise.resolve(Response.json(full)))
   vi.stubGlobal('fetch', fetch)

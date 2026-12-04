@@ -18,7 +18,7 @@ const updatePublicKey = existsSync(updatePublicKeyPath) ? readFileSync(updatePub
 export default {
   name: qa ? 'OmarTangentry QA' : 'OmarTangentry',
   identifier: qa ? 'dev.tangentry.qa' : 'dev.tangentry.desktop',
-  version: process.env.TANGENTRY_VERSION || '0.0.3.6',
+  version: process.env.TANGENTRY_VERSION || '1.0.0',
   main: './cmd/tangentry-desktop',
   out: '../build',
   frontendDist: './web/dist',

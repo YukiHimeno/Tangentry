@@ -5,7 +5,9 @@ describe('platform metadata', () => {
   test('maps known platform names and theme tokens', () => {
     expect(platformLabel('bilibili')).toBe('B站')
     expect(platformLabel('linuxdo')).toBe('Linux.do')
+    expect(platformLabel('zhihu')).toBe('知乎')
     expect(platformColorToken('youtube')).toBe('--youtube-red')
+    expect(platformColorToken('zhihu')).toBe('--zhihu-blue')
     expect(platformColorToken('rss')).toBe('--rss-orange')
   })
 

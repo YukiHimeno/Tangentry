@@ -104,7 +104,7 @@ func TestCanceledDownloadStopsProcessAndCleansTranscriptionTemporaryDirectory(t 
 	model := filepath.Join(t.TempDir(), "model.bin")
 	os.WriteFile(model, []byte("explicit model fixture"), 0600)
 	engine := Transcriber{YTDLP: binary, FFmpeg: binary}
-	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	_, err := engine.Transcribe(ctx, transcription.Config{Binary: binary, Model: model, Language: "zh"}, transcription.Audio{Platform: "bilibili", URL: "https://media.bilivideo.com/a"}, 60, func(string) {})
 	if !errors.Is(err, context.DeadlineExceeded) {

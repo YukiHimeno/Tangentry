@@ -25,6 +25,7 @@ bin/
 !/docs/licenses/
 !/docs/ARCHITECTURE.md
 !/docs/workbuddy-mcp.md
+!/docs/releases/
 !/docs/images/
 # Browser captures and design references are local workbench artifacts, never CI inputs.
 /docs/screenshots/

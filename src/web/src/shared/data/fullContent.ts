@@ -27,6 +27,7 @@ export async function readFullContent(item: ContentItem, signal?: AbortSignal): 
     // records and reader state continue to refer to the same item.
     return { ...full, id: item.id, platformId: item.platformId }
   }
+  if (item.platform === 'zhihu' && item.kind === 'article') return item
   if (item.platform === 'wechat' && item.kind === 'article') throw new Error('这条公众号搜索结果只有摘要，请打开原内容或重新搜索。')
   let full: ContentItem
   if (['bilibili', 'youtube', 'linuxdo', 'xiaohongshu', 'xiaoyuzhou', 'douyin', 'huggingface'].includes(item.platform)) {
