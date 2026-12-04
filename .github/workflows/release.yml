@@ -240,7 +240,10 @@ jobs:
             fi
           done
           for arch in amd64 arm64; do
-            test -s "release-assets/tangentry_${version}_${arch}.deb"
+            if ! find release-assets -maxdepth 1 -type f -name "*_${version}_${arch}.deb" -size +0c -print -quit | grep -q .; then
+              echo "Missing Linux DEB for ${arch}." >&2
+              exit 1
+            fi
           done
 
       - name: Upload Windows and Linux packages
@@ -343,7 +346,10 @@ jobs:
           test -s "release-assets/OmarTangentry-${version}-windows-amd64.zip"
           test -s "release-assets/OmarTangentry-${version}-windows-arm64.zip"
           for arch in amd64 arm64; do
-            test -s "release-assets/tangentry_${version}_${arch}.deb"
+            if ! find release-assets -maxdepth 1 -type f -name "*_${version}_${arch}.deb" -size +0c -print -quit | grep -q .; then
+              echo "Missing Linux DEB for ${arch}." >&2
+              exit 1
+            fi
           done
           test "$(find release-assets -maxdepth 1 -type f | wc -l | tr -d ' ')" -gt 0
           find release-assets -maxdepth 1 -type f -print | while read -r asset; do
